@@ -63,7 +63,9 @@ def _keywords(kg_mtime, explanations_mtime):
     for key, node in kg.items():
         phrases = list(node.get("concepts", {}))
         for bullet in explanations.get(key, []):
-            phrases += [p.strip() for p in bullet["text"].split("**")[1::2] if p.strip()]
+            phrases += [
+                p.strip() for p in bullet["text"].split("**")[1::2] if p.strip()
+            ]
         seen, unique = set(), []
         for phrase in phrases:
             k = _phrase_key(phrase)

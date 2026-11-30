@@ -25,6 +25,7 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import scoped_session, sessionmaker
 
+from highlights import HighlightFilter, filter_highlights, keywords_for_prompt
 from models import (
     AreaCompletion,
     Conversation,
@@ -42,7 +43,6 @@ from phenomena import (
     kg_key,
     resolve_phenomenon,
 )
-from highlights import HighlightFilter, filter_highlights, keywords_for_prompt
 from prompts.eval import scaffolding, scienceqa
 from prompts.scienceqa import get_scienceqa_prompt
 

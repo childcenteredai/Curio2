@@ -1,12 +1,13 @@
 <template>
   <div class="explanation">
     <div class="row">
-      <!-- Hidden (not removed) on the first bullet so the bubble doesn't shift -->
+      <!-- Arrows show only once Nova has finished the bullet (back: not on the
+           first one). Hidden, not removed, so the bubble doesn't shift. -->
       <button
         class="arrow prev"
-        :class="{ hidden: !canGoBack }"
-        :disabled="!canGoBack"
-        :tabindex="canGoBack ? 0 : -1"
+        :class="{ hidden: !showBack }"
+        :disabled="!showBack"
+        :tabindex="showBack ? 0 : -1"
         aria-label="Go back"
         @click="emit('back')"
       >
@@ -16,18 +17,26 @@
       <div class="bubble-wrap">
         <div class="bubble">
           <!-- The whole bullet is laid out up front (rest kept invisible) so the
-               bubble is its final size before the text types out -->
-          <p class="line" :style="lineStyle" :aria-label="text" aria-live="polite">
-            <span aria-hidden="true">{{ text.slice(0, typed) }}</span
-            ><span class="untyped" aria-hidden="true">{{ text.slice(typed) }}</span>
-          </p>
+               bubble is its final size before the text types out. One line per
+               sentence; keywords highlighted. -->
+          <div class="text" :style="textStyle" :aria-label="parsed.plain" aria-live="polite">
+            <p v-for="(sentence, i) in shownSentences" :key="i" class="sentence" aria-hidden="true">
+              <span
+                v-for="(piece, j) in sentence"
+                :key="j"
+                :class="{ keyword: piece.keyword, untyped: !piece.typed }"
+              >{{ piece.text }}</span>
+            </p>
+          </div>
         </div>
         <img class="nova" src="/imgs/nova/nova-peeking-hd.png" alt="Nova" />
       </div>
 
       <button
-        class="arrow next"
-        :class="{ beckon: ready }"
+        class="arrow next beckon"
+        :class="{ hidden: !ready }"
+        :disabled="!ready"
+        :tabindex="ready ? 0 : -1"
         :aria-label="isLast ? 'Finish and go back to the rooms' : 'Next'"
         @click="emit('next')"
       >
@@ -40,27 +49,47 @@
 <script setup lang="ts">
 /**
  * Nova's explanation bubble (direct-instruction frames 03D/04D/05E/07B-09B):
- * one bullet at a time, with back / next arrows on either side.
- * Place it in a FigmaStage's overlay slot.
+ * one bullet at a time, with back / next arrows on either side that appear once
+ * Nova has finished speaking. Place it in a FigmaStage's overlay slot.
  */
 import { computed } from 'vue'
-import { bubbleLineHeight } from '../utils/explainLayout'
+import { bubbleLineHeight, sentenceGap } from '../utils/explainLayout'
+import { parseExplanation } from '../utils/explanationText'
 
 const props = withDefaults(defineProps<{
+  /** The bullet, keywords marked as **...** */
   text: string
-  /** Characters typed so far */
+  /** Characters of the plain text typed so far */
   typed: number
   canGoBack: boolean
   isLast: boolean
-  /** Nova has finished this bullet: the next arrow nudges for attention */
+  /** Nova has finished this bullet: the arrows appear and next nudges for attention */
   ready: boolean
   /** Text size for this room (Figma px); smaller for rooms with long bullets */
   fontSize?: number
 }>(), { fontSize: 30 })
 
-const lineStyle = computed(() => ({
+const showBack = computed(() => props.ready && props.canGoBack)
+
+const parsed = computed(() => parseExplanation(props.text))
+
+/** Each sentence's runs, split where the typing has got to */
+const shownSentences = computed(() =>
+  parsed.value.sentences.map(sentence =>
+    sentence.runs.flatMap(run => {
+      const cut = Math.min(Math.max(props.typed - run.start, 0), run.text.length)
+      return [
+        { text: run.text.slice(0, cut), keyword: run.keyword, typed: true },
+        { text: run.text.slice(cut), keyword: run.keyword, typed: false }
+      ].filter(piece => piece.text)
+    })
+  )
+)
+
+const textStyle = computed(() => ({
   fontSize: `${props.fontSize}px`,
-  lineHeight: `${bubbleLineHeight(props.fontSize)}px`
+  lineHeight: `${bubbleLineHeight(props.fontSize)}px`,
+  gap: `${sentenceGap(props.fontSize)}px`
 }))
 
 const emit = defineEmits<{ (e: 'back'): void; (e: 'next'): void }>()
@@ -106,14 +135,27 @@ const emit = defineEmits<{ (e: 'back'): void; (e: 'next'): void }>()
   box-shadow: 0 6px 0 #03365f;
 }
 
-.line {
-  margin: 0;
+/* Sentences one under another; the gap (sentenceGap) keeps a wrapped sentence
+   apart from the next one */
+.text {
+  display: flex;
+  flex-direction: column;
   font-family: var(--curio-font-mono);
   font-weight: 700;
   font-size: 30px;
   line-height: 38px;
   color: var(--curio-navy);
   text-align: left;
+}
+
+.sentence {
+  margin: 0;
+}
+
+/* Keywords (bold in the KG doc's Full Explanations): coloured text with no background,
+   like the chat's highlights; amber because the chat's yellow is unreadable on cream */
+.keyword {
+  color: var(--curio-amber);
 }
 
 .untyped {
@@ -142,7 +184,7 @@ const emit = defineEmits<{ (e: 'back'): void; (e: 'next'): void }>()
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.3s ease, visibility 0.3s;
 }
 
 .arrow img {
@@ -165,8 +207,14 @@ const emit = defineEmits<{ (e: 'back'): void; (e: 'next'): void }>()
   transform: scale(0.94);
 }
 
+/* Gone at once when Nova starts a bullet (no clicks while she speaks), faded in
+   when she's done */
 .arrow.hidden {
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+  animation: none;
 }
 
 .arrow:focus-visible {

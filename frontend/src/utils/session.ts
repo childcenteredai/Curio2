@@ -29,7 +29,7 @@ export function endActivity(goodbyePath: string): void {
 }
 
 /** Forgets what this tab has seen (intros heard, mic check, the 30-minute clock) */
-function forgetTab(): void {
+export function forgetTab(): void {
   try {
     for (const key of Object.keys(sessionStorage)) {
       if (key.startsWith('curio_')) sessionStorage.removeItem(key)
@@ -115,6 +115,37 @@ export async function fetchProgress(version: AppVersion = 'qa'): Promise<Progres
   } catch {
     return EMPTY
   }
+}
+
+/**
+ * Areas finished (Finish Exploring) in this version, loaded once per page load:
+ * finishing ends the activity and Restart reloads the page, so neither can change
+ * it while the page stays open. Used by the router to keep finished areas closed
+ * (a typed URL, a bookmark, browser back from the first session). A failed load
+ * isn't kept and closes nothing.
+ */
+const finishedAreas = new Map<AppVersion, Promise<Area[] | null>>()
+
+export function fetchFinishedAreas(version: AppVersion): Promise<Area[] | null> {
+  let pending = finishedAreas.get(version)
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const params = new URLSearchParams({ session_id: getOrCreateSessionId(), version })
+        const res = await fetch(`/api/progress?${params}`)
+        if (!res.ok) return null
+        const areas: Partial<Progress> = (await res.json()).areas ?? {}
+        return (Object.keys(areas) as Area[]).filter(a => areas[a]?.completed)
+      } catch {
+        return null
+      }
+    })()
+    finishedAreas.set(version, pending)
+    pending.then(areas => {
+      if (!areas) finishedAreas.delete(version)
+    })
+  }
+  return pending
 }
 
 /** One bullet of Nova's explanation, tied to the knowledge component it covers */

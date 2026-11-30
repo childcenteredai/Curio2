@@ -5,7 +5,11 @@ import MapView from './views/MapView.vue'
 import AreaView from './views/AreaView.vue'
 import PhenomenonView from './views/PhenomenonView.vue'
 import ExplanationView from './views/ExplanationView.vue'
-import { activityEndedAt } from './utils/session'
+import TeacherRoomView from './views/TeacherRoomView.vue'
+import TeacherChatView from './views/TeacherChatView.vue'
+import { activityEndedAt, fetchFinishedAreas } from './utils/session'
+import { mapPathFor, type AppVersion } from './utils/appVersion'
+import type { Area } from './constants/phenomena'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -60,19 +64,20 @@ const router = createRouter({
       component: ExplanationView,
       meta: { version: 'direct' }
     },
-    // Teacher version: same as question-asking, but Nova's replies aren't spoken
-    // and the teacher can edit the transcribed voice input before sending it
+    // Teacher version: the question-asking chat, but Nova's replies aren't spoken
+    // and the teacher can edit the transcribed voice input before sending it. The
+    // rooms open from buttons on the map: the picture fills the tab shared on
+    // screen, the chat opens in a second tab (utils/teacherTabs.ts)
     {
       path: '/teacher',
       name: 'TeacherMap',
       component: MapView,
       meta: { version: 'teacher' }
     },
+    // No room-selection screen in this version
     {
       path: '/teacher/area/:area',
-      name: 'TeacherArea',
-      component: AreaView,
-      meta: { version: 'teacher' }
+      redirect: '/teacher'
     },
     {
       path: '/teacher/done',
@@ -82,8 +87,14 @@ const router = createRouter({
     },
     {
       path: '/teacher/area/:area/:phenomenon',
-      name: 'TeacherPhenomenon',
-      component: PhenomenonView,
+      name: 'TeacherRoom',
+      component: TeacherRoomView,
+      meta: { version: 'teacher' }
+    },
+    {
+      path: '/teacher/chat/:area/:phenomenon',
+      name: 'TeacherChat',
+      component: TeacherChatView,
       meta: { version: 'teacher' }
     },
     // Previous three-picture flow, kept for now
@@ -104,6 +115,17 @@ const router = createRouter({
 router.beforeEach(to => {
   const end = activityEndedAt()
   return end && to.path !== end ? end : true
+})
+
+// A finished area stays closed in later sessions: its room selection and rooms
+// lead back to the map, where it shows as completed (only the map's hitboxes
+// hid it before, so a typed URL or browser back could still open it)
+router.beforeEach(async to => {
+  const area = to.params.area
+  if (typeof area !== 'string') return true
+  const version = (to.meta.version as AppVersion | undefined) ?? 'qa'
+  const finished = await fetchFinishedAreas(version)
+  return finished?.includes(area as Area) ? mapPathFor(version) : true
 })
 
 export default router

@@ -1,7 +1,13 @@
 <template>
   <FigmaStage v-if="phenomenon">
     <template #default="{ visible }">
-      <SceneLayers :layout="sceneFor(visible)" :glide="gliding" :alt="phenomenon.label" />
+      <SceneLayers
+        :layout="sceneFor(visible)"
+        :glide="gliding"
+        :alt="phenomenon.label"
+        :duration="zoomingIn ? ENTER_ZOOM_MS : undefined"
+        :ease="zoomingIn ? ENTER_EASE : undefined"
+      />
     </template>
 
     <template #overlay>
@@ -68,9 +74,10 @@ import {
   type ExplanationBullet
 } from '../utils/session'
 import { useTypewriter } from '../utils/typewriter'
+import { plainExplanation } from '../utils/explanationText'
 import { BUBBLE, arrangeExplain, fitBubbleText, type BubbleFit, type View } from '../utils/explainLayout'
 // Nova starts once the illustration has glided into place
-import { GLIDE_MS } from '../utils/stage'
+import { ENTER_EASE, ENTER_ZOOM_MS, GLIDE_MS, afterPaint, imageReady } from '../utils/stage'
 
 const route = useRoute()
 const router = useRouter()
@@ -90,16 +97,47 @@ const bubbleFit = ref<BubbleFit>({ fontSize: 30, maxHeight: BUBBLE.minHeight })
 const gliding = ref(false)
 let glideTimer: ReturnType<typeof setTimeout> | null = null
 
+/** Garden rooms on entry: the picture before (arriving) and during its gentle zoom-in */
+const arriving = ref(false)
+const zoomingIn = ref(false)
+let zoomTimer: ReturnType<typeof setTimeout> | null = null
+
+const zoomIn = (p: NonNullable<typeof phenomenon.value>) => {
+  if (zoomTimer) clearTimeout(zoomTimer)
+  zoomingIn.value = false
+  arriving.value = !!p.enter
+  if (!p.enter) return
+  // The zoom starts once the picture is on screen
+  imageReady(p.enter.from.background.src).then(() =>
+    afterPaint(() => {
+      if (phenomenon.value !== p || phase.value !== 'look' || !arriving.value) return
+      gliding.value = true
+      zoomingIn.value = true
+      arriving.value = false
+      zoomTimer = setTimeout(() => {
+        zoomingIn.value = false
+        gliding.value = false
+      }, ENTER_ZOOM_MS + 200)
+    })
+  )
+}
+
 /** 4-1: the room as in Figma's phenomenon frame; 4-2: fitted above the bubble for this window */
 const sceneFor = (visible: View) => {
   const p = phenomenon.value!
-  if (phase.value === 'look') return p.look ?? p.intro
+  if (phase.value === 'look') {
+    if (p.enter) return arriving.value ? p.enter.from : p.enter.to
+    return p.look ?? p.intro
+  }
   return arrangeExplain(p.explain, visible, bubbleFit.value.maxHeight)
 }
 
 const bullets = ref<ExplanationBullet[]>([])
 const step = ref(0)
+/** Bullet as shown, keywords marked as **...** */
 const currentText = computed(() => bullets.value[step.value]?.text ?? '')
+/** What Nova says and the typewriter counts: the bullets without markers */
+let spokenTexts: string[] = []
 const bubbleShown = ref(false)
 /** Nova has finished speaking the current bullet */
 const spoken = ref(false)
@@ -134,7 +172,7 @@ const speak = async (index: number) => {
   const token = speakToken
   spoken.value = false
   clear()
-  const line = bullets.value[index]?.text ?? ''
+  const line = spokenTexts[index] ?? ''
   const fallbackMs = readingDelay(line)
 
   const url = await clips[index]
@@ -167,6 +205,9 @@ const show = (index: number) => {
 const listen = async () => {
   if (!bullets.value.length || phase.value !== 'look') return
   log('listen', 0)
+  if (zoomTimer) clearTimeout(zoomTimer)
+  zoomingIn.value = false
+  arriving.value = false
   gliding.value = true
   if (glideTimer) clearTimeout(glideTimer)
   glideTimer = setTimeout(() => { gliding.value = false }, GLIDE_MS + 200)
@@ -177,7 +218,9 @@ const listen = async () => {
   show(0)
 }
 
+// The arrows only show once Nova has finished the bullet
 const goNext = () => {
+  if (!spoken.value) return
   if (step.value < bullets.value.length - 1) {
     log('next', step.value + 1)
     show(step.value + 1)
@@ -188,7 +231,7 @@ const goNext = () => {
 }
 
 const goBack = () => {
-  if (step.value === 0) return
+  if (!spoken.value || step.value === 0) return
   log('back', step.value - 1)
   show(step.value - 1)
 }
@@ -216,26 +259,30 @@ watch(
     phase.value = 'look'
     bubbleShown.value = false
     bullets.value = []
+    spokenTexts = []
     completeLogged = null
     leaving = false
     if (!p) {
       router.replace(mapPath.value)
       return
     }
+    zoomIn(p)
     const loaded = await fetchExplanation(p.id)
     if (phenomenon.value !== p) return
     // Sized before "Listen to Nova" can be pressed, so the scene moves only once
     const fit = await fitBubbleText(loaded.map(b => b.text))
     if (phenomenon.value !== p) return
     bubbleFit.value = fit
+    spokenTexts = loaded.map(b => plainExplanation(b.text))
     bullets.value = loaded
-    clips = loaded.map(b => fetchClip(b.text))
+    clips = spokenTexts.map(text => fetchClip(text))
   },
   { immediate: true }
 )
 
 onUnmounted(() => {
   if (glideTimer) clearTimeout(glideTimer)
+  if (zoomTimer) clearTimeout(zoomTimer)
   leaving = true
   stopSpeaking()
   releaseClips()

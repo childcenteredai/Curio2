@@ -1,7 +1,13 @@
 <template>
   <FigmaStage v-if="phenomenon" :align="phase === 'chat' ? 'left' : 'center'">
-    <!-- Same image in both phases (house) glides; a different chat image (garden) crossfades -->
-    <SceneLayers :layout="layout" :alt="phenomenon.label" />
+    <!-- House: the intro glides to the chat frame. Garden: the chat picture zooms in
+         gently on entry, then glides back out for the chat -->
+    <SceneLayers
+      :layout="layout"
+      :alt="phenomenon.label"
+      :duration="zoomingIn ? ENTER_ZOOM_MS : undefined"
+      :ease="zoomingIn ? ENTER_EASE : undefined"
+    />
 
     <template #overlay>
       <Transition name="pop">
@@ -39,13 +45,14 @@ import MicCheckModal from '../components/MicCheckModal.vue'
 import { AREAS, PHENOMENA } from '../constants/phenomena'
 import { MIC_CHECK_SESSION_KEY } from '../utils/session'
 import { useAppVersion } from '../utils/appVersion'
+import { ENTER_EASE, ENTER_HOLD_MS, ENTER_ZOOM_MS, afterPaint, imageReady } from '../utils/stage'
 
 /** How long the illustration is shown on its own before it zooms aside for the chat (every visit) */
 const INTRO_MS = 2500
 
 const route = useRoute()
 const router = useRouter()
-// Question-asking (/) and teacher (/teacher) versions share this screen
+// Question-asking version (/); the teacher version splits it into TeacherRoomView + TeacherChatView
 const { mapPath, areaPath } = useAppVersion()
 
 const phenomenon = computed(() => {
@@ -59,8 +66,15 @@ const imagePath = computed(() => {
   return (intro.characters ?? intro.background).src
 })
 
-const phase = ref<'intro' | 'chat'>('intro')
-const layout = computed(() => phenomenon.value![phase.value])
+// 'arrive' only for rooms that zoom in on entry (garden): the picture before the zoom
+const phase = ref<'arrive' | 'intro' | 'chat'>('intro')
+const layout = computed(() => {
+  const p = phenomenon.value!
+  if (phase.value === 'chat') return p.chat
+  if (p.enter) return phase.value === 'arrive' ? p.enter.from : p.enter.to
+  return p.intro
+})
+const zoomingIn = computed(() => !!phenomenon.value?.enter && phase.value === 'intro')
 
 const micCheckComplete = ref(sessionStorage.getItem(MIC_CHECK_SESSION_KEY) === '1')
 const handleMicCheckDone = () => {
@@ -78,10 +92,25 @@ watch(
       router.replace(mapPath.value)
       return
     }
-    phase.value = 'intro'
-    timer = setTimeout(() => {
-      phase.value = 'chat'
-    }, INTRO_MS)
+    const toChat = (ms: number) => {
+      timer = setTimeout(() => {
+        phase.value = 'chat'
+      }, ms)
+    }
+    if (!p.enter) {
+      phase.value = 'intro'
+      toChat(INTRO_MS)
+      return
+    }
+    // Garden: the zoom starts once the picture is on screen
+    phase.value = 'arrive'
+    imageReady(p.enter.from.background.src).then(() =>
+      afterPaint(() => {
+        if (phenomenon.value?.id !== p.id || phase.value !== 'arrive') return
+        phase.value = 'intro'
+        toChat(ENTER_ZOOM_MS + ENTER_HOLD_MS)
+      })
+    )
   },
   { immediate: true }
 )

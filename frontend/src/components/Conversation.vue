@@ -12,7 +12,7 @@
         title="Start over"
         @click="restartChat"
       >
-        <i class="fa-solid fa-rotate-right" aria-hidden="true" />
+        <img src="/imgs/ui/Refresh_Button.png" alt="" />
       </button>
     </header>
 
@@ -134,11 +134,11 @@
           Do you want to explore another room or continue exploring this room?
         </div>
         <div class="room-choice-actions">
-          <button class="popup-button secondary" @click="handleExploreAnotherRoom">
-            Another room
-          </button>
           <button class="popup-button primary" @click="handleContinueThisRoom">
             This room
+          </button>
+          <button class="popup-button secondary" @click="handleExploreAnotherRoom">
+            Another room
           </button>
         </div>
       </div>
@@ -164,12 +164,17 @@
           <img class="star star-2" src="/imgs/ui/star.png" alt="" />
           <img class="star star-3" src="/imgs/ui/star.png" alt="" />
         </template>
+        <!-- One sentence per line, as in the mockup -->
         <div class="mission-complete-message">
-          Excellent work! We successfully completed our detective mission today. Let's get back to your researcher!
+          <span>Excellent work!</span>
+          <span>We successfully completed our detective mission today.</span>
+          <span>Let’s get back to your researcher!</span>
         </div>
-        <button type="button" class="popup-button primary" @click="handleMissionCompleteDismiss">
-          OK
-        </button>
+        <div class="mission-complete-actions">
+          <button type="button" class="popup-button primary" @click="handleMissionCompleteDismiss">
+            OK
+          </button>
+        </div>
       </div>
     </div>
 
@@ -183,6 +188,7 @@ import { PHENOMENA, phenomenonForImage } from '../constants/phenomena'
 import { getOrCreateSessionId } from '../utils/session'
 import { atNovaRate } from '../utils/novaVoice'
 import { useAppVersion } from '../utils/appVersion'
+import { tellTeacherTabs } from '../utils/teacherTabs'
 // Use relative paths - works with nginx reverse proxy (local) and Ingress (prod)
 
 // Props
@@ -283,6 +289,12 @@ const startRoomChoiceTimer = () => {
 const handleExploreAnotherRoom = () => {
   showRoomChoicePopup.value = false
   startRoomChoiceTimer() // reset when child re-enters a (new) room
+  // Teacher version: this chat is in a tab of its own; the rooms are picked on
+  // the map in the shared tab, which goes back to it
+  if (teacherMode.value) {
+    tellTeacherTabs({ type: 'show-map' })
+    return
+  }
   router.push(phenomenon.value ? areaPath(phenomenon.value.area) : mapPath.value)
 }
 const handleContinueThisRoom = () => {
@@ -439,10 +451,21 @@ const escapeHtml = (str: string): string => {
 // Simple bold state tracking: if word contains '**', toggle bold state
 /**
  * Highlights are the **…** spans in Nova's replies. A highlight covers only the text
- * inside the markers, and it stops before an em dash: the rest of that span stays
+ * inside the markers, and it stops before a dash: the rest of that span stays
  * plain. `state` carries an open span from one word to the next.
  */
-const EM_DASH = '\u2014'
+const DASHES = new Set(['\u2014', '\u2013', '\u2015']) // em dash, en dash, horizontal bar
+/** A dash at text[i]: one of DASHES, "--", or a hyphen standing alone between spaces.
+ *  A hyphen inside a word ("reddish-brown", "single-comb") stays highlighted. */
+const isDashAt = (text: string, i: number): boolean => {
+  const ch = text[i]!
+  if (DASHES.has(ch)) return true
+  if (ch !== '-') return false
+  const before = text[i - 1]
+  const after = text[i + 1]
+  if (before === '-' || after === '-') return true
+  return (before === undefined || /\s/.test(before)) && (after === undefined || /\s/.test(after))
+}
 type HighlightState = { open: boolean; cut: boolean }
 const highlightRuns = (text: string, state: HighlightState): Array<{ text: string; bold: boolean }> => {
   const runs: Array<{ text: string; bold: boolean }> = []
@@ -455,7 +478,16 @@ const highlightRuns = (text: string, state: HighlightState): Array<{ text: strin
       state.cut = false
       continue
     }
-    if (text[i] === EM_DASH && state.open) state.cut = true
+    if (state.open && !state.cut && isDashAt(text, i)) {
+      state.cut = true
+      // Spaces before the dash stay plain too
+      const kept = run.replace(/\s+$/, '')
+      if (runBold && kept !== run) {
+        if (kept) runs.push({ text: kept, bold: true })
+        run = run.slice(kept.length)
+        runBold = false
+      }
+    }
     const bold = state.open && !state.cut
     if (bold !== runBold && run) {
       runs.push({ text: run, bold: runBold })
@@ -1985,30 +2017,38 @@ defineExpose({
   color: #ffffff;
 }
 
-/* Restart this chat: a plain round icon button at the header's right end */
+/* Restart this chat, at the header's right end: the exported art
+   ui/Refresh_Button.png. The button box is the art's bbox (73,8 → 134,62 of
+   173×69) and the transparent margins overhang it. No hover art: hover brightens. */
 .restart-chat-button {
+  --art-scale: 0.926;
   position: absolute;
   right: 20px;
   top: 50%;
-  width: 50px;
-  height: 50px;
-  display: grid;
-  place-items: center;
+  width: calc(61px * var(--art-scale));
+  height: calc(54px * var(--art-scale));
   padding: 0;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  border-radius: 50%;
+  border: none;
+  border-radius: 12px;
   background: transparent;
-  color: #ffffff;
-  font-size: 22px;
   cursor: pointer;
   transform: translateY(-50%);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.restart-chat-button img {
+  position: absolute;
+  left: calc(-73px * var(--art-scale));
+  top: calc(-8px * var(--art-scale));
+  width: calc(173px * var(--art-scale));
+  height: calc(69px * var(--art-scale));
+  max-width: none;
+  pointer-events: none;
 }
 
 .restart-chat-button:hover:not(:disabled) {
-  background: var(--curio-yellow);
-  border-color: var(--curio-yellow);
-  color: var(--curio-navy);
+  filter: brightness(1.12);
+  transform: translateY(-50%) scale(1.06);
 }
 
 .restart-chat-button:active:not(:disabled) {
@@ -2353,7 +2393,7 @@ defineExpose({
   border-radius: 4px;
 }
 
-/* Popups (Frame 70 / 71): built from shapes and text, not images. The card and
+/* Popups (2026-11 mockups): built from shapes and text, not images. The card and
    button look is shared (assets/popup.css). */
 .room-choice-overlay,
 .mission-complete-overlay {
@@ -2369,41 +2409,56 @@ defineExpose({
 
 .room-choice-title {
   font-weight: 700;
-  font-size: 40px;
-  margin-bottom: 10px;
+  font-size: 32px;
+  line-height: 1.2;
+  margin-bottom: 16px;
 }
 
+/* Left-aligned lines in a centred block, as in the mockup */
 .room-choice-question {
+  display: inline-block;
+  max-width: 700px;
   font-weight: 600;
-  font-size: 26px;
-  line-height: 1.4;
-  margin-bottom: 32px;
+  font-size: 30px;
+  line-height: 1.2;
+  text-align: left;
+  margin-bottom: 26px;
 }
 
 .room-choice-actions {
   display: flex;
   justify-content: center;
-  gap: 32px;
+  gap: 28px;
 }
 
-/* Room on the right for happy Nova and her stars */
+/* Text on the left; happy Nova stands on the top-right corner with her stars */
 .mission-complete-container.with-nova {
-  padding-right: 300px;
+  padding: 50px 150px 30px 50px;
   text-align: left;
 }
 
 .mission-complete-message {
   font-weight: 700;
   font-size: 32px;
-  line-height: 1.4;
-  margin-bottom: 28px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.mission-complete-message span {
+  display: block;
+}
+
+/* OK sits in the middle of the whole card, not of the text column */
+.mission-complete-container.with-nova .mission-complete-actions {
+  margin-right: -100px;
+  text-align: center;
 }
 
 .happy-nova {
   position: absolute;
-  right: -30px;
-  bottom: -20px;
-  width: 300px;
+  right: -114px;
+  top: -108px;
+  width: 345px;
   pointer-events: none;
 }
 
@@ -2413,9 +2468,9 @@ defineExpose({
   animation: twinkle 1.6s ease-in-out infinite;
 }
 
-.star-1 { width: 72px; right: 236px; top: 34px; }
-.star-2 { width: 56px; right: 44px; top: 26px; animation-delay: 0.4s; }
-.star-3 { width: 84px; right: 250px; bottom: 36px; animation-delay: 0.8s; }
+.star-1 { width: 93px; right: 262px; top: 18px; }
+.star-2 { width: 77px; right: 201px; top: 3px; animation-delay: 0.4s; }
+.star-3 { width: 106px; right: 101px; bottom: 0; animation-delay: 0.8s; }
 
 @keyframes twinkle {
   50% { transform: scale(1.12) rotate(8deg); }

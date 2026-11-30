@@ -71,7 +71,7 @@ import { rectStyle, introPlayed, markIntroPlayed } from '../utils/stage'
 
 const route = useRoute()
 const router = useRouter()
-const { version, mapPath, donePath, roomPath, hasNova, introKey: versionedKey } = useAppVersion()
+const { version, mapPath, donePath, roomPath, narrates, introKey: versionedKey } = useAppVersion()
 
 const area = computed(() => route.params.area as Area)
 const config = computed(() => AREAS[area.value])
@@ -105,7 +105,7 @@ const markerStyle = (p: Phenomenon, visible: Bounds) => {
 // Nova introduces an area only on the child's first visit: not when they come
 // back from a room, and not on a later visit once they have explored a room here
 // (progress is per child, so this also holds in a new tab or a second session).
-// Never in the teacher version, which has no Nova.
+// Question-asking version only: the direct and teacher versions have no scripted lines.
 const ready = ref(false)
 const narrating = ref(false)
 
@@ -123,7 +123,7 @@ watch(
     const progress = await fetchProgress(version.value)
     if (area.value !== a) return
     explored.value = progress[a]?.explored ?? []
-    narrating.value = hasNova.value && !introPlayed(introKey.value) && !explored.value.length
+    narrating.value = narrates.value && !introPlayed(introKey.value) && !explored.value.length
     // Counted as heard once it starts, so leaving mid-intro doesn't replay it
     if (narrating.value) markIntroPlayed(introKey.value)
     ready.value = true
@@ -201,73 +201,5 @@ const finish = async () => {
   50% { transform: translateY(-8px); }
 }
 
-/* "Back to map button" instance, frame 02 */
-.back-to-map {
-  position: absolute;
-  left: 11px;
-  top: 0;
-  width: 289px;
-  height: 96px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.back-to-map img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.back-to-map .hover,
-.back-to-map:hover .default {
-  opacity: 0;
-}
-
-.back-to-map:hover .hover {
-  opacity: 1;
-}
-
-/* "Finish Exploring" button, bottom-right of frames 02 / 06. The exported art has
-   wide transparent margins, so the button box is the pill (art bbox 142,60 → 965,315
-   of 1085×394, shown at the same width as Back to Map) and the image overhangs it. */
-.finish-exploring {
-  --art-scale: 0.3196;
-  position: absolute;
-  right: 52px;
-  bottom: 28px;
-  width: calc(823px * var(--art-scale));
-  height: calc(255px * var(--art-scale));
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.finish-exploring img {
-  position: absolute;
-  left: calc(-142px * var(--art-scale));
-  top: calc(-60px * var(--art-scale));
-  width: calc(1085px * var(--art-scale));
-  height: calc(394px * var(--art-scale));
-  max-width: none;
-  pointer-events: none;
-}
-
-.finish-exploring .hover,
-.finish-exploring:hover .default {
-  opacity: 0;
-}
-
-.finish-exploring:hover .hover {
-  opacity: 1;
-}
-
-.finish-exploring:active {
-  transform: scale(0.97);
-}
+/* Back to Map and Finish Exploring: assets/stage-buttons.css */
 </style>

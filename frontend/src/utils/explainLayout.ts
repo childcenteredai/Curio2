@@ -8,6 +8,7 @@
  * converted with the overlay's scale relative to the scene.
  */
 import type { ExplainLayout, Rect, SceneLayout } from '../constants/phenomena'
+import { parseExplanation } from './explanationText'
 
 const FRAME_W = 1463
 const FRAME_H = 823
@@ -29,6 +30,8 @@ const FONT_SIZES = [30, 28, 26, 24]
 const MAX_BUBBLE_HEIGHT = 210
 
 export const bubbleLineHeight = (fontSize: number) => Math.round((fontSize * 38) / 30)
+/** Space between two sentences of a bullet (each starts on its own line) */
+export const sentenceGap = (fontSize: number) => Math.round(fontSize * 0.3)
 
 /**
  * Visible part of Nova peeking over the bubble's top-left (nova-peeking-hd.png's
@@ -43,8 +46,11 @@ export interface BubbleFit {
   maxHeight: number
 }
 
-/** Largest font at which every bullet of the room fits a bubble of MAX_BUBBLE_HEIGHT */
-export async function fitBubbleText(texts: string[]): Promise<BubbleFit> {
+/**
+ * Largest font at which every bullet of the room fits a bubble of MAX_BUBBLE_HEIGHT.
+ * Bullets are marked text; laid out like the bubble, one sentence per line.
+ */
+export async function fitBubbleText(bullets: string[]): Promise<BubbleFit> {
   try {
     await document.fonts.load('700 30px "Curio Mono"')
   } catch {
@@ -65,22 +71,36 @@ export async function fitBubbleText(texts: string[]): Promise<BubbleFit> {
     display: 'flex',
     alignItems: 'center'
   })
-  const line = document.createElement('p')
-  Object.assign(line.style, {
-    margin: '0',
+  const text = document.createElement('div')
+  Object.assign(text.style, {
+    display: 'flex',
+    flexDirection: 'column',
     fontFamily: 'var(--curio-font-mono)',
     fontWeight: '700'
   })
-  box.appendChild(line)
+  box.appendChild(text)
   document.body.appendChild(box)
+
+  const sentencesOf = bullets.map(marked => {
+    const { plain, sentences } = parseExplanation(marked)
+    return sentences.map(s => plain.slice(s.start, s.end))
+  })
 
   let fit: BubbleFit = { fontSize: FONT_SIZES[0]!, maxHeight: BUBBLE.minHeight }
   for (const fontSize of FONT_SIZES) {
-    line.style.fontSize = `${fontSize}px`
-    line.style.lineHeight = `${bubbleLineHeight(fontSize)}px`
+    text.style.fontSize = `${fontSize}px`
+    text.style.lineHeight = `${bubbleLineHeight(fontSize)}px`
+    text.style.gap = `${sentenceGap(fontSize)}px`
     let maxHeight = BUBBLE.minHeight
-    for (const text of texts) {
-      line.textContent = text
+    for (const sentences of sentencesOf) {
+      text.replaceChildren(
+        ...sentences.map(s => {
+          const p = document.createElement('p')
+          p.style.margin = '0'
+          p.textContent = s
+          return p
+        })
+      )
       maxHeight = Math.max(maxHeight, box.offsetHeight)
     }
     fit = { fontSize, maxHeight }

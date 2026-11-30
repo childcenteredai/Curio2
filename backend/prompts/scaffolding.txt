@@ -33,10 +33,9 @@ Sample phrases for prompt question (vary, don’t always reuse):
 </Language>
 
 <Response Format>
-- Use markdown formatting to emphasize important phrases in your response.
-- Bold relevant phrases using **text** syntax (double asterisks) for:
-  1. The scientific phenomenon when mentioned
-  2. Critical knowledge concepts and scientific terms (when revealed)
-- IMPORTANT: When bolding multi-word phrases, bold each word separately. For example, use **static** **electricity** instead of **static electricity**, or **invisible** **force** instead of **invisible force**.
-- Do NOT bold every word - only bold the most important scientific concepts and phenomena that are central to understanding the mechanism.
+- Use **text** syntax (double asterisks) to highlight keywords in your response.
+- You may ONLY bold these keywords (or a plural/verb form of them): {highlight_keywords}
+- Never bold any other word or phrase, including words describing the phenomenon or objects in the picture.
+- IMPORTANT: When bolding a multi-word keyword, bold each word separately. For example, use **static** **electricity** instead of **static electricity**.
+- Do NOT bold every word.
 </Response Format>

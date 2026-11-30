@@ -1,57 +1,63 @@
 <template>
   <div class="mic-check-overlay" role="presentation">
+    <!-- Laid out at the mockup's size (card 1353 px wide), shown with a 440 px wide card -->
     <div
-      class="mic-check-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mic-check-title"
-      aria-describedby="mic-check-desc"
+      ref="frame"
+      class="mic-check-frame"
+      :class="{ 'with-nova': hasNova }"
+      :style="{ transform: `translate(-50%, -50%) scale(${scale})` }"
     >
-      <h2 id="mic-check-title" class="mic-check-title">Microphone check</h2>
-      <p id="mic-check-desc" class="mic-check-desc">
-        Please say a few words out loud.
-      </p>
-
-      <label class="mic-check-label" for="mic-device-select">Microphone</label>
-      <select
-        id="mic-device-select"
-        v-model="selectedDeviceId"
-        class="mic-device-select"
-        :disabled="deviceList.length === 0"
-        @change="onDeviceChange"
+      <div
+        class="popup-card mic-check-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mic-check-title"
+        aria-describedby="mic-check-desc"
       >
-        <option v-if="deviceList.length === 0" value="">Loading devices…</option>
-        <option
-          v-for="d in deviceList"
-          :key="d.deviceId"
-          :value="d.deviceId"
-        >
-          {{ d.label || `Microphone ${d.deviceId.slice(0, 8)}…` }}
-        </option>
-      </select>
+        <h2 id="mic-check-title" class="mic-check-title">Microphone Check</h2>
+        <p id="mic-check-desc" class="mic-check-desc">Please say a few words out loud</p>
 
-      <div class="mic-meter-wrap" aria-live="polite">
-        <div class="mic-meter-track">
+        <label class="mic-check-label" for="mic-device-select">Microphone</label>
+        <select
+          id="mic-device-select"
+          v-model="selectedDeviceId"
+          class="mic-device-select"
+          :disabled="deviceList.length === 0"
+          @change="onDeviceChange"
+        >
+          <option v-if="deviceList.length === 0" value="">Loading devices…</option>
+          <option
+            v-for="d in deviceList"
+            :key="d.deviceId"
+            :value="d.deviceId"
+          >
+            {{ d.label || `Microphone ${d.deviceId.slice(0, 8)}…` }}
+          </option>
+        </select>
+
+        <div class="mic-meter-track" aria-hidden="true">
           <div
             class="mic-meter-fill"
             :style="{ width: `${Math.min(100, meterPercent)}%` }"
             :class="{ active: voiceDetected }"
           />
         </div>
-        <p class="mic-meter-status" :class="{ ok: voiceDetected }">
+        <p v-if="errorMessage" class="mic-check-error" role="alert">{{ errorMessage }}</p>
+        <p v-else class="mic-meter-status" :class="{ ok: voiceDetected }" aria-live="polite">
           {{ statusText }}
         </p>
-      </div>
 
-      <p v-if="errorMessage" class="mic-check-error" role="alert">{{ errorMessage }}</p>
+        <div class="mic-check-actions">
+          <button type="button" class="mic-check-btn secondary" @click="retryPermission">
+            Retry access
+          </button>
+          <button type="button" class="mic-check-btn primary" @click="finish" :disabled="!canContinue">
+            Continue
+          </button>
+        </div>
 
-      <div class="mic-check-actions">
-        <button type="button" class="mic-check-btn secondary" @click="retryPermission">
-          Retry access
-        </button>
-        <button type="button" class="mic-check-btn primary" @click="finish" :disabled="!canContinue">
-          Continue
-        </button>
+        <!-- Teacher version: no Nova -->
+        <img v-if="hasNova" class="mic-check-nova" src="/imgs/nova/nova_microphone.png" alt="" />
       </div>
     </div>
   </div>
@@ -59,6 +65,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useAppVersion } from '../utils/appVersion'
+
+const { hasNova } = useAppVersion()
 
 const PREFERRED_MIC_KEY = 'curio_preferred_mic_device_id'
 
@@ -79,11 +88,25 @@ let sourceNode: MediaStreamAudioSourceNode | null = null
 let rafId: number | null = null
 let deviceChangeHandler: (() => void) | null = null
 
-const statusText = computed(() => {
-  if (errorMessage.value) return 'Please fix the issue above or try another microphone.'
-  if (voiceDetected.value) return 'We hear you! Your microphone is working.'
-  return 'Speak now! We are listening for your voice.'
-})
+/** Short enough for one line under the meter (an error replaces it) */
+const statusText = computed(() => (voiceDetected.value ? 'We hear you!' : 'Listening…'))
+
+/**
+ * The dialog is laid out in the mockup's pixels (card 1353 px wide) and shown at the
+ * mic check's size from before the redesign: a 440 px wide card, on any screen. Only a
+ * window too small for that shrinks it further.
+ */
+const MOCKUP_CARD_WIDTH = 1353
+const CARD_WIDTH = 440
+const frame = ref<HTMLElement | null>(null)
+const scale = ref(CARD_WIDTH / MOCKUP_CARD_WIDTH)
+let frameObserver: ResizeObserver | null = null
+const fitFrame = () => {
+  const el = frame.value
+  if (!el || !el.offsetWidth || !el.offsetHeight) return
+  const fitWindow = Math.min(window.innerWidth / el.offsetWidth, window.innerHeight / el.offsetHeight)
+  scale.value = Math.min(CARD_WIDTH / MOCKUP_CARD_WIDTH, fitWindow)
+}
 
 /** Allow continue once we have a live stream (permission OK). Voice detection is feedback, not a gate. */
 const canContinue = computed(() => !!streamRef.value && streamRef.value.getAudioTracks().length > 0)
@@ -216,6 +239,14 @@ const finish = () => {
 }
 
 onMounted(async () => {
+  fitFrame()
+  // The frame grows when an error line appears, so watch its size as well as the window's
+  if (frame.value) {
+    frameObserver = new ResizeObserver(fitFrame)
+    frameObserver.observe(frame.value)
+  }
+  window.addEventListener('resize', fitFrame)
+
   if (!navigator.mediaDevices?.getUserMedia) {
     errorMessage.value = 'This browser does not support microphone access.'
     return
@@ -229,6 +260,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  frameObserver?.disconnect()
+  window.removeEventListener('resize', fitFrame)
   if (deviceChangeHandler) {
     navigator.mediaDevices.removeEventListener('devicechange', deviceChangeHandler)
     deviceChangeHandler = null
@@ -238,158 +271,194 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Kodchasan:wght@500;600;700&display=swap');
-
+/* Mic check from the 2026-11 mockup: the shared popup card (assets/popup.css) with
+   a thicker frame, sky-blue controls and Nova holding a microphone at the
+   bottom-left. Sizes are the mockup's pixels; the frame scales them down (fitFrame). */
 .mic-check-overlay {
   position: fixed;
   inset: 0;
   z-index: 12500;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  box-sizing: border-box;
+  background: rgba(10, 30, 50, 0.45);
+  overflow: hidden;
   animation: fadeIn 0.25s ease;
 }
 
+/* Margins around the card; the wide left one is where Nova stands */
+.mic-check-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  padding: 30px;
+}
+
+.mic-check-frame.with-nova {
+  padding: 30px 30px 20px 180px;
+}
+
 .mic-check-dialog {
-  width: min(440px, 100%);
-  background: #ffffff;
-  border: 4px solid #bfe4f0;
-  border-radius: 24px;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
-  padding: 24px 22px 20px;
-  animation: slideUp 0.25s ease;
+  --popup-line: 7px;
+  --popup-ring: 9px;
+  --popup-glow: 10px;
+  width: 1353px;
+  padding: 34px 60px 95px;
+  border-radius: 112px;
 }
 
 .mic-check-title {
-  margin: 0 0 10px;
-  font-family: 'Krona One', sans-serif;
-  font-size: clamp(1.1rem, 3.5vw, 1.35rem);
-  font-weight: 400;
-  color: #3d576a;
-  line-height: 1.25;
+  margin: 0;
+  font-size: 62px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .mic-check-desc {
-  margin: 0 0 16px;
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 0.98rem;
-  font-weight: 500;
-  color: #486174;
-  line-height: 1.45;
+  margin: 34px 0 0;
+  font-size: 47px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .mic-check-label {
   display: block;
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 0.82rem;
+  margin-top: 70px;
+  font-size: 46px;
   font-weight: 600;
-  color: #3d576a;
-  margin-bottom: 6px;
+  line-height: 1.2;
 }
 
 .mic-device-select {
-  width: 100%;
+  display: block;
   box-sizing: border-box;
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 0.95rem;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 2px solid #b9e0ea;
-  background: #fafafa;
-  color: #364b5c;
-  margin-bottom: 18px;
+  width: 794px;
+  height: 119px;
+  margin: 26px auto 0;
+  padding: 0 110px 0 47px;
+  appearance: none;
+  border: 6px solid var(--curio-sky);
+  border-radius: 999px;
+  background: var(--curio-card)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 26'%3E%3Cpath d='M4 4l16 17L36 4' fill='none' stroke='%23131e31' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 37px center / 40px 26px;
+  font-family: var(--curio-font-mono);
+  font-size: 45px;
+  font-weight: 700;
+  color: var(--curio-ink);
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-.mic-meter-wrap {
-  margin-bottom: 14px;
+.mic-device-select:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .mic-meter-track {
-  height: 14px;
+  box-sizing: border-box;
+  width: 794px;
+  height: 55px;
+  margin: 24px auto 0;
+  padding: 8px 9px;
+  border: 5px solid var(--curio-sky);
   border-radius: 999px;
-  background: #e8f1f4;
-  overflow: hidden;
-  border: 1px solid rgba(61, 87, 106, 0.12);
+  background: var(--curio-sky-wash);
 }
 
 .mic-meter-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #79aaff, #5a8fd9);
-  transition: width 0.06s ease-out;
+  background: var(--curio-meter);
+  transition: width 0.06s ease-out, background 0.2s ease;
 }
 
+/* Turns green while a voice is heard */
 .mic-meter-fill.active {
-  background: linear-gradient(90deg, #4caf50, #2e7d32);
+  background: #22a95a;
 }
 
 .mic-meter-status {
-  margin: 8px 0 0;
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #6b8294;
+  margin: 12px 0 0;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .mic-meter-status.ok {
-  color: #2e7d32;
+  color: #1d8a4b;
 }
 
+/* Kept to the controls' width so Nova's wing never covers it */
 .mic-check-error {
-  margin: 0 0 12px;
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 0.85rem;
+  max-width: 794px;
+  margin: 16px auto 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
   color: #b00020;
-  line-height: 1.4;
 }
 
 .mic-check-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 4px;
+  gap: 15px;
+  width: 804px;
+  margin: 20px auto 0;
 }
 
 .mic-check-btn {
-  font-family: 'Kodchasan', system-ui, sans-serif;
-  font-size: 1rem;
-  font-weight: 700;
-  padding: 10px 18px;
+  flex: 1;
+  height: 97px;
+  padding: 0 20px;
+  white-space: nowrap;
+  border: 5px solid var(--curio-sky);
   border-radius: 999px;
+  background: var(--curio-card);
+  color: var(--curio-ink);
+  font-family: var(--curio-font-mono);
+  font-size: 41px;
+  font-weight: 700;
   cursor: pointer;
-  border: 2px solid #79aaff;
   transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .mic-check-btn.primary {
-  background: #79aaff;
-  color: #ffffff;
+  background: var(--curio-sky-soft);
 }
 
-.mic-check-btn.primary:hover:not(:disabled) {
-  filter: brightness(1.05);
-  transform: scale(1.02);
-}
-
-.mic-check-btn.primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.mic-check-btn.secondary {
-  background: #ffffff;
-  color: #364b5c;
+.mic-check-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
 }
 
 .mic-check-btn.secondary:hover {
-  background: #e8f4f8;
-  transform: scale(1.02);
+  background: #e6f7fe;
+}
+
+.mic-check-btn.primary:hover:not(:disabled) {
+  background: #7fd8fb;
+}
+
+.mic-check-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mic-check-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mic-device-select:focus-visible,
+.mic-check-btn:focus-visible {
+  outline: 5px solid var(--curio-frame-deep);
+  outline-offset: 4px;
+}
+
+/* Standing on the card's bottom-left corner, outside the controls */
+.mic-check-nova {
+  position: absolute;
+  left: -262px;
+  bottom: -43px;
+  width: 648px;
+  pointer-events: none;
 }
 
 @keyframes fadeIn {
@@ -399,26 +468,5 @@ onUnmounted(() => {
   to {
     opacity: 1;
   }
-}
-
-@keyframes slideUp {
-  from {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-</style>
-
-<style>
-@font-face {
-  font-family: 'Krona One';
-  src: url('../assets/fonts/KronaOne-Regular.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
 }
 </style>

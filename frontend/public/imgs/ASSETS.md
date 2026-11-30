@@ -30,6 +30,10 @@ The one exception is the mic sprite, split losslessly into two PNGs and cropped 
 | nova/nova-waving.png | "waving Nova illustration" (286:40) |
 | nova/nova-avatar-circle.png | "NOVA circle" in chat panels |
 | nova/nova-happy.png | "happy NOVA" on the all-done popup (206:95), manual export |
+| nova/nova_microphone.png | Nova holding a microphone, bottom-left of the mic check (2026-11-30, manual export) |
+| ui/restart_system.png | Restart (whole activity) button, top-right of the map (2026-11-30, manual export; no hover art) |
+| ui/Refresh_Button.png | Restart-this-chat button, right end of the "ASK NOVA ANYTHING!" header (2026-11-30, manual export; no hover art) |
+| ui/Kitchen.png, ui/bathroom.png, ui/LivingRoom.png, ui/DogHouse.png, ui/ChickenCoop.png, ui/CornField.png | Teacher version: a button per room on the map (172×48 on the 1463-wide frame, 1x; 2026-11-30, manual export; no hover art). Positions in `mapButton` (constants/phenomena.ts) |
 | ui/narrative-bubble-arrow.svg | "Polygon 1" next-line arrow (7:24) |
 | ui/magnifier-bubble.png | Magnifier marker for rooms not explored yet (updated 2026-10-29, manual export) |
 | ui/done.png | "Done!" marker for rooms already explored (2026-10-29, manual export); not used since 2026-11-09, completion is shown only for whole areas on the map |

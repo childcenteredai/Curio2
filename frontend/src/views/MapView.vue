@@ -1,28 +1,43 @@
 <template>
   <FigmaStage :width="1463" :height="889" :crop-top="0.25">
-    <!-- All map states stacked; only the active one is visible, so hover swaps instantly -->
-    <img
-      v-for="(src, key) in MAP.images"
-      :key="key"
-      class="map-layer"
-      :class="{ visible: src === activeImage }"
-      :src="src"
-      alt=""
-    />
-
-    <template v-if="interactive">
-      <button
-        v-for="area in openAreas"
-        :key="area"
-        class="area-hitbox"
-        :style="rectStyle(MAP.hitboxes[area])"
-        :aria-label="`Explore the ${area}`"
-        @mouseenter="hovered = area"
-        @mouseleave="hovered = null"
-        @focus="hovered = area"
-        @blur="hovered = null"
-        @click="enterArea(area)"
+    <template #default="{ visible }">
+      <!-- All map states stacked; only the active one is visible, so hover swaps instantly -->
+      <img
+        v-for="(src, key) in MAP.images"
+        :key="key"
+        class="map-layer"
+        :class="{ visible: src === activeImage }"
+        :src="src"
+        alt=""
       />
+
+      <!-- Teacher version: a button per room opens it straight from the map -->
+      <template v-if="interactive && roomsOnMap">
+        <button
+          v-for="p in openRooms"
+          :key="p.id"
+          class="room-button"
+          :style="roomButtonStyle(p, visible)"
+          :aria-label="`Explore the ${p.label.toLowerCase()}`"
+          @click="enterRoom(p)"
+        >
+          <img :src="p.mapButton.src" alt="" />
+        </button>
+      </template>
+      <template v-else-if="interactive">
+        <button
+          v-for="area in openAreas"
+          :key="area"
+          class="area-hitbox"
+          :style="rectStyle(MAP.hitboxes[area])"
+          :aria-label="`Explore the ${area}`"
+          @mouseenter="hovered = area"
+          @mouseleave="hovered = null"
+          @focus="hovered = area"
+          @blur="hovered = null"
+          @click="enterArea(area)"
+        />
+      </template>
     </template>
 
     <template #overlay>
@@ -39,8 +54,7 @@
 
       <!-- Starts this version over from the very beginning (testers, a new run) -->
       <button v-if="canRestart" class="restart-button" @click="confirmingRestart = true">
-        <span class="restart-icon" aria-hidden="true"><i class="fa-solid fa-rotate-left" /></span>
-        Restart
+        <img src="/imgs/ui/restart_system.png" alt="Restart" />
       </button>
       <div
         v-if="confirmingRestart"
@@ -81,8 +95,9 @@ import { useRoute, useRouter } from 'vue-router'
 import FigmaStage from '../components/FigmaStage.vue'
 import NarrativeBubble from '../components/NarrativeBubble.vue'
 import MicCheckModal from '../components/MicCheckModal.vue'
-import { MAP, type Area } from '../constants/phenomena'
+import { MAP, phenomenaInArea, type Area, type Phenomenon } from '../constants/phenomena'
 import { useAppVersion } from '../utils/appVersion'
+import { openChatTab, tellTeacherTabs } from '../utils/teacherTabs'
 import {
   fetchProgress,
   restartProgress,
@@ -93,12 +108,20 @@ import {
 import { rectStyle, introPlayed, markIntroPlayed } from '../utils/stage'
 
 const DIRECT_STARTED_SESSION_KEY = 'curio_direct_started'
-/** Nova's last line (teacher version: the map alone) stays up this long before sign-out */
+/** Nova's last line (direct / teacher version: the map alone) stays up this long before sign-out */
 const GOODBYE_PAUSE_MS = 3000
 
 const route = useRoute()
 const router = useRouter()
-const { version, areaPath, hasNova, introKey: versionedKey } = useAppVersion()
+const {
+  version,
+  areaPath,
+  roomPath,
+  chatPath,
+  narrates,
+  roomsOnMap,
+  introKey: versionedKey
+} = useAppVersion()
 // Goodbye screen after Finish Exploring: Nova's last words stay up, nothing is clickable
 const ended = route.meta.ended === true
 
@@ -120,6 +143,24 @@ const completed = computed(() =>
 const openAreas = computed(() =>
   (['house', 'garden'] as Area[]).filter(a => !completed.value.includes(a))
 )
+// Teacher version: the room buttons of the areas not finished yet
+const openRooms = computed(() => openAreas.value.flatMap(phenomenaInArea))
+
+const ROOM_BUTTON = { w: 172, h: 48 }
+const EDGE = 12
+type Bounds = { left: number; top: number; right: number; bottom: number }
+
+// Pulled back inside the window when the cover crop would cut a button off
+const roomButtonStyle = (p: Phenomenon, visible: Bounds) => {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+  const [x, y] = p.mapButton.at
+  return rectStyle([
+    clamp(x, visible.left + EDGE, visible.right - ROOM_BUTTON.w - EDGE),
+    clamp(y, visible.top + EDGE, visible.bottom - ROOM_BUTTON.h - EDGE),
+    ROOM_BUTTON.w,
+    ROOM_BUTTON.h
+  ])
+}
 
 // One area finished: Nova points the child at the other one
 const lines = computed(() => {
@@ -142,8 +183,8 @@ const activeImage = computed(() => {
 const introKey = computed(() => versionedKey(`map:${completed.value.join(',')}`))
 
 const startIntro = () => {
-  // Teacher version: no Nova, so the map is clickable straight away
-  if (!hasNova.value) {
+  // Direct / teacher version: no scripted lines, so the map is clickable straight away
+  if (!narrates.value) {
     if (ended) leaveAfterGoodbye()
     else interactive.value = true
     return
@@ -198,6 +239,13 @@ const enterArea = (area: Area) => {
   router.push(areaPath(area))
 }
 
+// Teacher version: the room's picture replaces the map in this (shared) tab and
+// its chat opens in the chat tab, still inside the click so the browser allows it
+const enterRoom = (p: Phenomenon) => {
+  openChatTab(chatPath(p.area, p.id), p.id)
+  router.push(roomPath(p.area, p.id))
+}
+
 // Restart: not on the goodbye screen, and not behind the mic check / start button
 const canRestart = computed(
   () => !ended && progress.value !== null && !needsMicCheck.value && !needsStart.value
@@ -220,6 +268,8 @@ watch(confirmingRestart, async open => {
 const restart = async () => {
   restarting.value = true
   if (await restartProgress(version.value)) {
+    // Teacher version: the chat tab forgets this run too and closes
+    if (roomsOnMap.value) tellTeacherTabs({ type: 'reset' })
     window.location.reload()
     return
   }
@@ -261,64 +311,76 @@ onMounted(async () => {
   outline: 6px solid var(--curio-yellow);
 }
 
+/* Teacher version's room buttons: the exported art (ui/Kitchen.png etc., 172×48)
+   with no hover art, so hover lifts and brightens it, like Restart */
+.room-button {
+  position: absolute;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.room-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.room-button:hover {
+  filter: brightness(1.15) drop-shadow(0 4px 8px rgba(10, 30, 50, 0.35));
+  transform: translateY(-2px) scale(1.04);
+}
+
+.room-button:active {
+  transform: scale(0.97);
+}
+
+.room-button:focus-visible {
+  outline: 4px solid var(--curio-yellow);
+  outline-offset: 3px;
+}
+
 .wash {
   position: absolute;
   inset: 0;
   background: rgba(255, 249, 239, 0.45);
 }
 
-/* Restart, top-right corner: same look as the Back to Map / Finish Exploring
-   buttons (glossy yellow pill, dark outline, sticker icon, blue on hover), built in
-   CSS since there is no exported art for it */
+/* Restart (the whole activity), top-right corner: the exported art
+   ui/restart_system.png. As with Finish Exploring, the button box is the art's
+   bbox (181,21 → 877,352 of 1060×371) and the transparent margins overhang it.
+   There is no hover art, so hover lifts and brightens it. */
 .restart-button {
-  --pill-top: #ffe25a;
-  --pill-mid: #ffc61a;
-  --pill-bottom: #ff9d0a;
+  --art-scale: 0.32;
   position: absolute;
-  right: 30px;
-  top: 26px;
-  display: flex;
-  align-items: center;
-  height: 58px;
-  padding: 0 38px 0 66px;
-  border: 4px solid #0b2038;
-  border-radius: 999px;
-  background: linear-gradient(var(--pill-top), var(--pill-mid) 55%, var(--pill-bottom));
-  box-shadow:
-    inset 0 -5px 0 rgba(214, 96, 0, 0.35),
-    0 0 0 3px rgba(255, 249, 220, 0.9);
-  font-family: var(--curio-font-round);
-  font-weight: 700;
-  font-size: 28px;
-  color: #0b2038;
-  -webkit-text-stroke: 0.6px #0b2038;
-  text-shadow:
-    2px 0 0 #fff, -2px 0 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff,
-    1.5px 1.5px 0 #fff, -1.5px 1.5px 0 #fff, 1.5px -1.5px 0 #fff, -1.5px -1.5px 0 #fff;
+  right: 28px;
+  top: 10px;
+  width: calc(696px * var(--art-scale));
+  height: calc(331px * var(--art-scale));
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 
-/* Glossy highlight at the right end of the pill */
-.restart-button::after {
-  content: '';
+.restart-button img {
   position: absolute;
-  right: 11px;
-  top: 8px;
-  width: 13px;
-  height: 12px;
-  border-top: 4px solid rgba(255, 255, 255, 0.95);
-  border-right: 4px solid rgba(255, 255, 255, 0.95);
-  border-radius: 0 14px 0 0;
+  left: calc(-181px * var(--art-scale));
+  top: calc(-21px * var(--art-scale));
+  width: calc(1060px * var(--art-scale));
+  height: calc(371px * var(--art-scale));
+  max-width: none;
+  pointer-events: none;
 }
 
 .restart-button:hover {
-  --pill-top: #5cc0ff;
-  --pill-mid: #2196f3;
-  --pill-bottom: #0b62d6;
-  box-shadow:
-    inset 0 -5px 0 rgba(0, 48, 140, 0.35),
-    0 0 0 3px rgba(255, 249, 220, 0.9);
+  filter: brightness(1.08);
+  transform: translateY(-2px) scale(1.03);
 }
 
 .restart-button:active {
@@ -328,49 +390,7 @@ onMounted(async () => {
 .restart-button:focus-visible {
   outline: 6px solid var(--curio-blue-rim);
   outline-offset: 4px;
-}
-
-/* Sticker icon overhanging the pill's left end, with the two spark marks */
-.restart-icon {
-  position: absolute;
-  left: -14px;
-  top: 50%;
-  width: 66px;
-  height: 66px;
-  display: grid;
-  place-items: center;
-  border: 4px solid #0b2038;
-  border-radius: 50%;
-  background: linear-gradient(#4fb3ff, #1f6fe0);
-  box-shadow: 0 0 0 4px #fff;
-  transform: translateY(-50%) rotate(-12deg);
-  color: #fff;
-  font-size: 30px;
-  -webkit-text-stroke: 0;
-  text-shadow: 0 2px 0 #0b2038;
-}
-
-.restart-icon::before,
-.restart-icon::after {
-  content: '';
-  position: absolute;
-  width: 8px;
-  height: 18px;
-  border-radius: 4px;
-  background: #ffd21f;
-  box-shadow: 0 0 0 2.5px #fff;
-}
-
-.restart-icon::before {
-  right: -8px;
-  top: -16px;
-  transform: rotate(32deg);
-}
-
-.restart-icon::after {
-  right: -24px;
-  top: -4px;
-  transform: rotate(62deg);
+  border-radius: 999px;
 }
 
 .restart-confirm {
@@ -382,26 +402,29 @@ onMounted(async () => {
   background: rgba(10, 30, 50, 0.45);
 }
 
+/* Same text sizes as the chat's Quick Check-in popup */
 .confirm-title {
   font-weight: 700;
-  font-size: 40px;
-  margin-bottom: 10px;
+  font-size: 32px;
+  line-height: 1.2;
+  margin-bottom: 16px;
 }
 
 .confirm-text {
   font-weight: 600;
-  font-size: 26px;
-  line-height: 1.4;
-  margin-bottom: 32px;
+  font-size: 30px;
+  line-height: 1.2;
+  margin-bottom: 26px;
 }
 
 .confirm-actions {
   display: flex;
   justify-content: center;
-  gap: 32px;
+  gap: 28px;
 }
 
-/* Same look as the popup buttons, larger */
+/* Yellow pill in the style of the map's Figma buttons (the popups moved to the
+   blue 2026-11 look) */
 .start-button {
   position: absolute;
   left: 50%;

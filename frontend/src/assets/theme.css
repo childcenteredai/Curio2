@@ -24,10 +24,25 @@
   --curio-cream-light: #fff9ef;
   --curio-yellow: #ffd34d;
   --curio-yellow-soft: #ffc866;
+  /* Keyword colour on cream (the explanation bubble); --curio-yellow is for dark bubbles */
+  --curio-amber: #b45309;
   --curio-teal: #67cbd9;
   --curio-blue-rim: #7b9fd4;
   --curio-lavender: #d3cfdc;
   --curio-footer: #c3ccd9;
+
+  /* Popups and the mic check (2026-11 mockups): cream card in a three-tone blue
+     frame, near-black ink, sky-blue controls */
+  --curio-ink: #131e31;
+  --curio-card: #fcf5ea;
+  --curio-frame-deep: #086aae;
+  --curio-frame-mid: #6acdfc;
+  --curio-frame-pale: #aae8fd;
+  --curio-button-rim: #ade3f6;
+  --curio-sky: #06b8fb;
+  --curio-sky-soft: #9be3fc;
+  --curio-sky-wash: #d8f4fd;
+  --curio-meter: #068cf9;
 
   /* How long a room's illustration takes to zoom into place (GLIDE_MS in utils/stage.ts) */
   --curio-glide: 1.4s;

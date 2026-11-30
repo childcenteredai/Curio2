@@ -69,16 +69,54 @@ export interface Phenomenon {
   magnifier: [number, number]
   /** Clickable region of the room on the area screen */
   hitbox: Rect
+  /**
+   * Teacher version: this room's button on the map, opening the room straight
+   * from there. `at` is the top-left corner on the 1463×889 map frame; the art is
+   * 172×48, the size it has on Figma's 1463-wide frame.
+   */
+  mapButton: { src: string; at: [number, number] }
   intro: SceneLayout
   chat: SceneLayout
+  /**
+   * Garden rooms, question-asking and direct-instruction versions: instead of cutting
+   * to the close-up `intro`, entering shows the chat picture and zooms gently into it
+   * (utils/stage.ts ENTER_ZOOM_MS). The teacher version's picture tab keeps `intro`.
+   */
+  enter?: EnterZoom
   /** Direct-instruction version, before Nova explains, where its frame differs from `intro` */
   look?: SceneLayout
   /** Direct-instruction version, while Nova explains */
   explain: ExplainLayout
 }
 
+/** Entering a room: its picture starts at `from` and zooms gently to `to` */
+export interface EnterZoom {
+  from: SceneLayout
+  to: SceneLayout
+}
+
+/** How far a garden room zooms into its chat picture on entry (the close-up art is ~3×) */
+const GARDEN_ENTER_ZOOM = 1.4
+
+/**
+ * The full-frame picture `src`, then the same picture zoomed toward `focus` (frame px):
+ * the focus is centred where that doesn't show past the picture's edges
+ */
+const zoomInto = (src: string, [fx, fy]: [number, number], zoom = GARDEN_ENTER_ZOOM): EnterZoom => {
+  const [fw, fh] = [1463, 823]
+  const w = fw * zoom
+  const h = fh * zoom
+  const x = Math.min(0, Math.max(fw - w, fw / 2 - fx * zoom))
+  const y = Math.min(0, Math.max(fh - h, fh / 2 - fy * zoom))
+  return {
+    from: { background: { src, rect: [0, 0, fw, fh] } },
+    to: { background: { src, rect: [x, y, w, h] } }
+  }
+}
+
 const HOUSE = '/imgs/house'
 const GARDEN = '/imgs/garden'
+const UI = '/imgs/ui'
 
 export const PHENOMENA: Record<string, Phenomenon> = {
   balloon: {
@@ -89,6 +127,7 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Here we are in the living room! What do you find strange here?',
     magnifier: [754, 426],
     hitbox: [225, 488, 1065, 262],
+    mapButton: { src: `${UI}/LivingRoom.png`, at: [292, 465] },
     intro: {
       background: { src: `${HOUSE}/living-room-background.png`, rect: [-304, -91, 2071, 1166] },
       wash: [0, 0, 1463, 849],
@@ -120,6 +159,7 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Hey there! What do you find odd in this bathroom?',
     magnifier: [1020, 99],
     hitbox: [848, 188, 442, 285],
+    mapButton: { src: `${UI}/bathroom.png`, at: [463, 257] },
     intro: {
       background: { src: `${HOUSE}/bathroom-background.png`, rect: [0, -126, 1558, 1039] },
       wash: [0, -48, 1466, 884],
@@ -154,6 +194,7 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Welcome to the kitchen! What do you find odd here?',
     magnifier: [574, 87],
     hitbox: [225, 188, 600, 285],
+    mapButton: { src: `${UI}/Kitchen.png`, at: [127, 257] },
     intro: {
       background: { src: `${HOUSE}/kitchen-background.png`, rect: [0, -48, 1536, 1024] },
       wash: [0, -48, 1466, 884],
@@ -189,11 +230,14 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     area: 'garden',
     room: 'dog_house',
     label: 'Dog house',
-    opening: 'Cute little puppies! Is there anything surprising about these puppies?',
+    opening: "Let's look at these little puppies! Is there anything surprising about them?",
     magnifier: [339, 90],
     hitbox: [0, 120, 340, 260],
+    mapButton: { src: `${UI}/DogHouse.png`, at: [801, 336] },
     intro: { background: { src: `${GARDEN}/dog-house-puppies.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/dog-house-chat.png`, rect: [0, 0, 1463, 823] } },
+    // Focus: the puppies in the dog house
+    enter: zoomInto(`${GARDEN}/dog-house-chat.png`, [485, 428]),
     // 07B — Dog Chat (direct instruction)
     explain: {
       fit: 'fill',
@@ -207,11 +251,14 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     area: 'garden',
     room: 'corn_field',
     label: 'Corn field',
-    opening: 'We have two corns here! What stands out to you about these corns?',
+    opening: "Let's look at these two ears of corn! What stands out to you about them?",
     magnifier: [1315, 364],
     hitbox: [1110, 450, 353, 373],
+    mapButton: { src: `${UI}/CornField.png`, at: [1162, 700] },
     intro: { background: { src: `${GARDEN}/corn-field-two-corns.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/corn-field-chat.png`, rect: [0, 0, 1463, 823] } },
+    // Focus: between the two cobs
+    enter: zoomInto(`${GARDEN}/corn-field-chat.png`, [382, 401]),
     // 08B — Corn Chat (direct instruction)
     explain: {
       fit: 'fill',
@@ -224,11 +271,14 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     area: 'garden',
     room: 'chicken_coop',
     label: 'Chicken coop',
-    opening: 'Here we have a chicken family! What do you find interesting about these chickens?',
+    opening: "Let's look at this chicken family! What do you find interesting about these chickens?",
     magnifier: [862, 152],
     hitbox: [600, 165, 750, 375],
+    mapButton: { src: `${UI}/ChickenCoop.png`, at: [1258, 284] },
     intro: { background: { src: `${GARDEN}/chicken-coop-family.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/chicken-coop-chat.png`, rect: [0, 0, 1463, 823] } },
+    // Focus: the hen and chicks in the coop
+    enter: zoomInto(`${GARDEN}/chicken-coop-chat.png`, [543, 497]),
     // 09B — Chicken Chat (direct instruction). In Figma the bubble covers the two
     // lowest chicks; here every head and comb (the point of this room) stays clear,
     // only feet and straw may go under the bubble
@@ -244,7 +294,7 @@ export interface AreaConfig {
   id: Area
   label: string
   scene: SceneLayer
-  /** Nova's lines on the area's room-selection screen */
+  /** Nova's lines on the area's room-selection screen (question-asking version only) */
   intro: string[]
   /** Chat-screen button that returns to this area's room selection */
   backButton: string
@@ -257,8 +307,8 @@ export const AREAS: Record<Area, AreaConfig> = {
     scene: { src: `${HOUSE}/house-rooms.png`, rect: [-150, -87, 1770, 996] },
     intro: [
       'Welcome to the house!',
-      'There are three rooms in this house waiting for your closer look. Which room would you like to explore first?',
-      "Click on the room you'd like to explore!"
+      'There are three rooms in this house.',
+      "Click on the room you'd like to take a closer look!"
     ],
     backButton: '/imgs/ui/house-button.png'
   },
@@ -268,8 +318,8 @@ export const AREAS: Record<Area, AreaConfig> = {
     scene: { src: `${GARDEN}/garden-zones.png`, rect: [-157, -40, 1688, 932] },
     intro: [
       'Welcome to the garden!',
-      'There are three zones in this garden waiting for your closer look. Which place would you like to explore first?',
-      "Click on the zone you'd like to explore!"
+      'There are three zones in this garden.',
+      "Click on the zone you'd like to take a closer look!"
     ],
     backButton: '/imgs/ui/garden-button.png'
   }

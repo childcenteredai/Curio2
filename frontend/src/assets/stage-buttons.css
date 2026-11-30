@@ -1,0 +1,73 @@
+/* Back to Map and Finish Exploring, used in a FigmaStage overlay (sizes are Figma
+   pixels): the room-selection screen (AreaView) and the teacher version's room
+   picture (TeacherRoomView). Each button holds a .default and a .hover image. */
+
+/* "Back to map button" instance, frame 02 */
+.back-to-map {
+  position: absolute;
+  left: 11px;
+  top: 0;
+  width: 289px;
+  height: 96px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.back-to-map img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.back-to-map .hover,
+.back-to-map:hover .default {
+  opacity: 0;
+}
+
+.back-to-map:hover .hover {
+  opacity: 1;
+}
+
+/* "Finish Exploring" button, bottom-right of frames 02 / 06. The exported art has
+   wide transparent margins, so the button box is the pill (art bbox 142,60 → 965,315
+   of 1085×394, shown at the same width as Back to Map) and the image overhangs it. */
+.finish-exploring {
+  --art-scale: 0.3196;
+  position: absolute;
+  right: 52px;
+  bottom: 28px;
+  width: calc(823px * var(--art-scale));
+  height: calc(255px * var(--art-scale));
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.finish-exploring img {
+  position: absolute;
+  left: calc(-142px * var(--art-scale));
+  top: calc(-60px * var(--art-scale));
+  width: calc(1085px * var(--art-scale));
+  height: calc(394px * var(--art-scale));
+  max-width: none;
+  pointer-events: none;
+}
+
+.finish-exploring .hover,
+.finish-exploring:hover .default {
+  opacity: 0;
+}
+
+.finish-exploring:hover .hover {
+  opacity: 1;
+}
+
+.finish-exploring:active {
+  transform: scale(0.97);
+}

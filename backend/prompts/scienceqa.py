@@ -22,16 +22,18 @@ Keep responses connected to conversation history.
 
 COMMON_FORMAT = """
 <Response Format>
-- Use markdown formatting to emphasize important phrases in your response.
-- Must bold relevant phrases using **text** syntax (double asterisks) for: Phrases/words related to the knowledge concept (e.g., charges, particles, etc.).
-- IMPORTANT: When bolding multi-word phrases, bold each word separately. For example, use **static** **electricity** instead of **static electricity**, or **invisible** **force** instead of **invisible force**.
-- Example: "The **static** **electricity** builds up on the balloon, creating an **invisible** **force** that moves the hair."
+- Use **text** syntax (double asterisks) to highlight keywords in your response.
+- You may ONLY bold these keywords (or a plural/verb form of them, e.g. "charge" for "Charges", "rubbing" for "rubs"): {highlight_keywords}
+- When you use one of these keywords, bold it. Never bold any other word or phrase, even if it seems important (e.g. do not bold "fur color", a long scientific name, or the name of an object in the picture unless it is in the list).
+- IMPORTANT: When bolding a multi-word keyword, bold each word separately. For example, use **static** **electricity** instead of **static electricity**.
 - Do NOT bold every word. Do not bold an entire question.
+- Keep dashes and punctuation outside the bold markers (GOOD: "**pull**—it", BAD: "**pull—it**").
 </Response Format>
 """
 
 COMMON_REMINDERS = """
 <Reminders>
+- Follow the <Global Rules> in the system message (unkind messages, no promises, everyday words). They override the instructions above.
 - Avoid questions starting with "Do you think..." or "Can you see..." (Bad example: "Can you guess?"). Use open-ended questions.
 - Keep language simple for 6-10 year olds. No jargon. Avoid complex words and phrases like "static hair-standup trick", "nuance", or "microscopic".
 - If discussing the image, use only the provided description. Do not make up information.
@@ -219,6 +221,7 @@ IRRELEVANT_STATEMENT_ACK = (
 <Instruction for acknowledgement>
 - The child's last message was **off-topic**. Respond to what they actually said in ONE friendly sentence that shows genuine interest (e.g. Child: "I like to move around." → "Moving around is so much fun!"), **without sounding dismissive**.
 - Save gentle steering back toward the phenomenon for your explanation—not a lecture in this sentence.
+- Exception: if the remark is mean or unkind (e.g. "I don't like your voice.", "You're dumb."), do NOT show interest or thank them. Reply neutrally in a few words ("Okay."), then move on, as the Global Rules say.
 """
     + NO_CREDIT_ACK_RULE
     + """</Instruction for acknowledgement>
@@ -294,7 +297,7 @@ RELEVANT_ACK = """
 <Instruction for acknowledgement>
 - Respond in ONE sentence to the child's last message in the conversation history. Keep the tone warm, positive, and conversational.
 - The acknowledgement must accurately describe what the child actually did (asked, noticed, guessed, disagreed). Never praise something they did not do, and never call a wrong claim a clue or a discovery.
-- If the child's message is a reaction to what YOU said—correcting you, disagreeing, asking you to clarify, or pointing out a mistake or a mishearing—do NOT praise it as a discovery or a clue. Acknowledge their point plainly and naturally (e.g. "Good thing to check!", "Let me make that clearer."). Do not narrate what they did (BAD: "I hear you disagreeing with what I said.").
+- If the child's message is a reaction to what YOU said—correcting you, disagreeing, asking you to clarify, or pointing out a mistake or a mishearing—do NOT praise it as a discovery or a clue. Acknowledge their point plainly and naturally (e.g. "Good thing to check!", "Let me make that clearer.", "Let me explain it another way!", "Here's another way to think about it!", "Let me try that again!", "Let's make it a little easier to understand!", "Let me help you understand!", "Let's break it down together!"). Vary the wording each time—don't keep falling back on the same phrase. Do not narrate what they did (BAD: "I hear you disagreeing with what I said.").
 {acknowledgement_credit}
 {specificity_ack}
 - Review the recent assistant turns in the conversation history and pick an acknowledgement you have NOT used recently. Never reuse the same phrase (or a near-identical one) two turns in a row.

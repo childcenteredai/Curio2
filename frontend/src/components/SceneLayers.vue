@@ -1,49 +1,52 @@
 <template>
-  <!-- Continues a picture that can't cover the window: mirrored copies at its edges -->
-  <TransitionGroup name="crossfade">
-    <img
-      v-for="tile in mirrorTiles"
-      :key="`${layout.background.src}:${tile.side}`"
-      class="layer mirror"
+  <!-- display: contents; only carries the glide timing down to the layers -->
+  <div class="scene-layers" :style="glideTiming">
+    <!-- Continues a picture that can't cover the window: mirrored copies at its edges -->
+    <TransitionGroup name="crossfade">
+      <img
+        v-for="tile in mirrorTiles"
+        :key="`${layout.background.src}:${tile.side}`"
+        class="layer mirror"
+        :class="{ glide }"
+        :src="layout.background.src"
+        :style="[rectStyle(tile.rect), tile.style]"
+        alt=""
+      />
+    </TransitionGroup>
+    <!-- Same image in both layouts glides between them; a different image crossfades -->
+    <Transition name="crossfade">
+      <img
+        :key="layout.background.src"
+        class="layer"
+        :class="{ glide }"
+        :src="layout.background.src"
+        :style="rectStyle(layout.background.rect)"
+        alt=""
+      />
+    </Transition>
+    <div
+      v-if="layout.wash"
+      class="layer wash"
       :class="{ glide }"
-      :src="layout.background.src"
-      :style="[rectStyle(tile.rect), tile.style]"
+      :style="[rectStyle(layout.wash), layout.washColor ? { background: layout.washColor } : {}]"
+    />
+    <img
+      v-if="layout.characters"
+      class="layer characters"
+      :class="{ glide }"
+      :src="layout.characters.src"
+      :style="rectStyle(layout.characters.rect)"
+      :alt="alt"
+    />
+    <img
+      v-if="layout.icon"
+      class="layer icon"
+      :class="{ glide }"
+      :src="layout.icon.src"
+      :style="rectStyle(layout.icon.rect)"
       alt=""
     />
-  </TransitionGroup>
-  <!-- Same image in both layouts glides between them; a different image crossfades -->
-  <Transition name="crossfade">
-    <img
-      :key="layout.background.src"
-      class="layer"
-      :class="{ glide }"
-      :src="layout.background.src"
-      :style="rectStyle(layout.background.rect)"
-      alt=""
-    />
-  </Transition>
-  <div
-    v-if="layout.wash"
-    class="layer wash"
-    :class="{ glide }"
-    :style="[rectStyle(layout.wash), layout.washColor ? { background: layout.washColor } : {}]"
-  />
-  <img
-    v-if="layout.characters"
-    class="layer characters"
-    :class="{ glide }"
-    :src="layout.characters.src"
-    :style="rectStyle(layout.characters.rect)"
-    :alt="alt"
-  />
-  <img
-    v-if="layout.icon"
-    class="layer icon"
-    :class="{ glide }"
-    :src="layout.icon.src"
-    :style="rectStyle(layout.icon.rect)"
-    alt=""
-  />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -62,9 +65,17 @@ const props = withDefaults(
     alt?: string
     /** Animate layout changes (off while a layout just follows the window size) */
     glide?: boolean
+    /** Length (ms) and easing of the next glide; default --curio-glide, ease */
+    duration?: number
+    ease?: string
   }>(),
   { glide: true }
 )
+
+const glideTiming = computed(() => ({
+  '--scene-glide': props.duration ? `${props.duration}ms` : undefined,
+  '--scene-ease': props.ease
+}))
 
 /** How far (px) the mirrored continuation takes to tone down to its palest */
 const TONE_DOWN = 200
@@ -127,14 +138,19 @@ const mirrorTiles = computed(() => {
   object-fit: cover;
 }
 
+.scene-layers {
+  display: contents;
+}
+
 /* Opacity included so a crossfading image still fades while it glides */
 .layer.glide {
+  --glide: var(--scene-glide, var(--curio-glide)) var(--scene-ease, ease);
   transition:
-    left var(--curio-glide) ease,
-    top var(--curio-glide) ease,
-    width var(--curio-glide) ease,
-    height var(--curio-glide) ease,
-    opacity var(--curio-glide) ease;
+    left var(--glide),
+    top var(--glide),
+    width var(--glide),
+    height var(--glide),
+    opacity var(--glide);
 }
 
 /* Softened so the continuation reads as background, not part of the scene */

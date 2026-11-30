@@ -1,62 +1,68 @@
-/* Popup card and buttons from the Figma popups (Frame 70 / 71), built from shapes
-   and text. Shared by the chat check-ins and the map's Restart confirmation. */
+/* Popup card and buttons from the 2026-11 popup mockups, built from shapes and
+   text: a cream card inside a three-tone blue frame (deep outer line, bright ring,
+   pale ring) and white pill buttons. Shared by the chat check-ins, the map's
+   Restart confirmation and the mic check (which sets a thicker frame). */
 .popup-card {
+  --popup-line: 5px;
+  --popup-ring: 6px;
+  --popup-glow: 7px;
   position: relative;
   width: min(880px, 92vw);
   box-sizing: border-box;
-  padding: 44px 56px 40px;
-  background: #fcf0d9;
-  border: 12px solid #03365f;
-  border-radius: 40px;
-  box-shadow: 0 6px 0 #03365f;
+  padding: 30px 48px;
+  background: var(--curio-card);
+  border: var(--popup-line) solid var(--curio-frame-deep);
+  border-radius: 48px;
+  /* The rings are inset shadows so they follow the rounded corners */
+  box-shadow:
+    inset 0 0 0 var(--popup-ring) var(--curio-frame-mid),
+    inset 0 0 0 calc(var(--popup-ring) + var(--popup-glow)) var(--curio-frame-pale),
+    inset 0 0 6px calc(var(--popup-ring) + var(--popup-glow)) rgba(170, 232, 253, 0.6),
+    0 10px 30px rgba(10, 30, 50, 0.18);
   text-align: center;
   font-family: var(--curio-font-mono);
-  color: var(--curio-navy);
+  color: var(--curio-ink);
   animation: curio-popup-in 0.3s ease;
 }
 
+/* Both choices look the same in the mockup; .primary / .secondary stay as hooks */
 .popup-button {
-  min-width: 237px;
-  height: 72px;
-  padding: 0 28px;
-  border: 5px solid var(--curio-navy);
+  min-width: 182px;
+  height: 54px;
+  padding: 0 26px;
+  border: 3px solid var(--curio-button-rim);
   border-radius: 999px;
+  background: #ffffff;
+  color: var(--curio-ink);
   font-family: var(--curio-font-mono);
   font-weight: 700;
-  font-size: 26px;
+  font-size: 22px;
   cursor: pointer;
-  box-shadow: 0 5px 0 var(--curio-navy);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
-}
-
-.popup-button.primary {
-  background: var(--curio-yellow);
-  color: var(--curio-navy);
-}
-
-.popup-button.secondary {
-  background: #ffffff;
-  color: var(--curio-navy);
+  box-shadow: 0 4px 10px rgba(19, 30, 49, 0.16);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .popup-button:hover {
-  filter: brightness(1.05);
+  border-color: var(--curio-sky);
+  background: #f2fbff;
   transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(19, 30, 49, 0.18);
 }
 
 .popup-button:active {
-  transform: translateY(3px);
-  box-shadow: 0 2px 0 var(--curio-navy);
+  transform: translateY(1px);
+  box-shadow: 0 2px 5px rgba(19, 30, 49, 0.16);
 }
 
 .popup-button:focus-visible {
-  outline: 4px solid var(--curio-blue-rim);
-  outline-offset: 4px;
+  outline: 4px solid var(--curio-frame-deep);
+  outline-offset: 3px;
 }
 
 .popup-button:disabled {
   cursor: default;
-  filter: saturate(0.6);
+  opacity: 0.6;
   transform: none;
 }
 

@@ -42,6 +42,7 @@ from phenomena import (
     kg_key,
     resolve_phenomenon,
 )
+from highlights import HighlightFilter, filter_highlights, keywords_for_prompt
 from prompts.eval import scaffolding, scienceqa
 from prompts.scienceqa import get_scienceqa_prompt
 
@@ -305,6 +306,14 @@ CURIO_SYSTEM_PROMPT = """
 <System Introduction>
 You are Nova, a friendly and encouraging science chatbot for children aged 8-10. The system shows an image, and your task is to prompt the child to discover the scientific phenomenon behind the image. Once the child has discovered the scientific phenomenon, you will prompt the child to ask questions to discover the science knowledge behind the phenomenon.
 </System Introduction>
+
+<Global Rules>
+These rules apply to every reply and take priority over any other instruction.
+- Unkind messages: if the child says something mean, rude, or insulting (about you, your voice, the activity, or anyone else), do NOT thank them, apologize, sound hurt, scold, or praise the remark, and do not repeat their words back. Reply neutrally in a few words (e.g. "Okay." or "Got it."), then go straight back to the picture. Keep the whole reply short and concise.
+- Don't promise things you cannot do, such as changing your voice, talking slower or quieter, or remembering the child next time.
+- Use words the way an 8-10 year old understands them. Do not bring in specialist or breeder names that mean something different from the everyday word, and never put such a name in quotes. For example, dog breeders call gray fur "blue" and reddish-brown fur "red": do not say that. If the child asks about a color an animal does not really have (e.g. "Can a dog have blue fur?"), answer plainly ("Dogs don't grow blue fur.") and bring them back to the colors in the picture. Names that the image description or knowledge in this prompt already use (e.g. rose comb, single comb) are fine.
+- Highlights (**...**) are only for the keywords listed in the instructions. Never bold any other word; if no keyword list is given, bold nothing.
+</Global Rules>
 """
 
 state_history = defaultdict(list)
@@ -766,6 +775,11 @@ def format_prompt(
         state_prompt = state_prompt.replace(
             "<Mechanism Context>",
             "<Mechanism Context>\n" + mechanism,
+        )
+
+    if "{highlight_keywords}" in state_prompt:
+        state_prompt = state_prompt.replace(
+            "{highlight_keywords}", keywords_for_prompt(phenomenon)
         )
 
     if "{kg_concepts}" in state_prompt:
@@ -2066,6 +2080,9 @@ def chat_completion():
                 print(f"Original: {original_content[:100]}...")
                 print(f"Fixed: {content[:100]}...")
 
+        # Highlights only on the phenomenon's keywords (KC names + KG bold words)
+        content = filter_highlights(content, phenomenon)
+
         # Determine assistant evaluation result (only in scienceqa phase)
         assistant_evaluation_result = None
         if current_state == "scienceqa" and scienceqa_eval_tag:
@@ -2607,6 +2624,8 @@ def chat_completion_stream():
         )
 
         ready_to_generate_s = time.time() - turn_started
+        # Highlights only on the phenomenon's keywords (KC names + KG bold words)
+        highlight_filter = HighlightFilter(phenomenon)
 
         def generate():
             full_content = ""
@@ -2625,7 +2644,13 @@ def chat_completion_stream():
                     if first_token_s is None:
                         first_token_s = time.time() - turn_started
                     full_content += token
-                    yield f"data: {json.dumps({'type': 'token', 'content': token})}\n\n"
+                    # A bolded phrase is held back until it is complete
+                    shown = highlight_filter.feed(token)
+                    if shown:
+                        yield f"data: {json.dumps({'type': 'token', 'content': shown})}\n\n"
+                shown = highlight_filter.flush()
+                if shown:
+                    yield f"data: {json.dumps({'type': 'token', 'content': shown})}\n\n"
 
                 # One line per turn so slow turns can be traced in the deployed logs
                 print(
@@ -2649,6 +2674,7 @@ def chat_completion_stream():
                 # Fix bold formatting for scienceqa responses
                 if current_state == "scienceqa":
                     full_content = fix_scienceqa_bold_formatting(full_content)
+                full_content = filter_highlights(full_content, phenomenon)
 
                 # Determine assistant evaluation result (only in scienceqa phase)
                 assistant_evaluation_result = None
@@ -3023,8 +3049,9 @@ def sign_out():
 
 
 # Direct-instruction version: Nova's explanation of each phenomenon, one bullet
-# per knowledge component ("Full Explanations" in update_docs/knowledge graph by
-# phenomenon.docx), keyed like kg.json
+# per knowledge component ("Full Explanations" tab of the "knowledge graph by
+# phenomenon" doc), keyed like kg.json. The doc's bold keywords are kept as **...**;
+# the frontend highlights them and strips the markers for speech.
 with open("knowledge/explanations.json", "r", encoding="utf-8") as f:
     EXPLANATIONS = json.load(f)
 

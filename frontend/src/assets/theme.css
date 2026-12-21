@@ -44,6 +44,12 @@
   --curio-sky-wash: #d8f4fd;
   --curio-meter: #068cf9;
 
+  /* Top-right strip kept free on the room screens for the "Need Help?" button
+     (HelpButton.vue: 28 + 233 wide, plus a gap) in overlay px; buttons that used to
+     sit in that corner line up to its left, centred on its middle (64 from the top) */
+  --curio-help-clearance: 290px;
+  --curio-help-middle: 64px;
+
   /* How long a room's illustration takes to zoom into place (GLIDE_MS in utils/stage.ts) */
   --curio-glide: 1.4s;
 }

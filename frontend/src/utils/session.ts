@@ -165,21 +165,23 @@ export async function fetchExplanation(phenomenon: string): Promise<ExplanationB
 }
 
 /**
- * Log a step through the explanation. 'complete' (reached the last bullet) is what
- * marks the room "Done!" in the direct-instruction version.
+ * Log a step through the explanation, in one of the versions that show it
+ * ('direct', 'teacher-di'). 'complete' (reached the last bullet) is what counts the
+ * room as explored in that version.
  */
-export type ExplanationAction = 'listen' | 'next' | 'back' | 'complete' | 'exit'
+export type ExplanationAction = 'listen' | 'next' | 'back' | 'replay' | 'complete' | 'exit'
 
 export async function logExplanationEvent(
   phenomenon: string,
   action: ExplanationAction,
-  step: number
+  step: number,
+  version: AppVersion
 ): Promise<void> {
   try {
     await fetch(`/api/explanations/${encodeURIComponent(phenomenon)}/events`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, step, session_id: getOrCreateSessionId() }),
+      body: JSON.stringify({ action, step, version, session_id: getOrCreateSessionId() }),
       // Still sent when the click navigates away (back to the rooms)
       keepalive: true
     })

@@ -1,7 +1,8 @@
 <template>
-  <!-- Teacher version, the tab that isn't shared: the room's chat on its own (the
-       picture is in the other tab, utils/teacherTabs.ts) -->
-  <FigmaStage v-if="phenomenon">
+  <!-- Teacher version, the pop-up window that isn't shared: the room's chat on its
+       own (the picture is in the shared tab, utils/teacherTabs.ts). The window is
+       opened at the chat panel's size and the panel fills it. -->
+  <FigmaStage v-if="phenomenon" :width="TEACHER_WINDOW.chat.width" :height="TEACHER_WINDOW.chat.height">
     <template #overlay>
       <div v-if="!ended" class="chat-panel">
         <Conversation
@@ -13,7 +14,7 @@
       <!-- When the browser won't let the tab close itself -->
       <div v-else class="ended">
         <div class="popup-card ended-note" role="status">
-          This session has ended. You can close this tab.
+          This session has ended. You can close this window.
         </div>
       </div>
     </template>
@@ -30,11 +31,11 @@ import MicCheckModal from '../components/MicCheckModal.vue'
 import { PHENOMENA } from '../constants/phenomena'
 import { useAppVersion } from '../utils/appVersion'
 import { forgetTab, MIC_CHECK_SESSION_KEY } from '../utils/session'
-import { listenToTeacherTabs } from '../utils/teacherTabs'
+import { TEACHER_WINDOW, listenToTeacherTabs } from '../utils/teacherTabs'
 
 const route = useRoute()
 const router = useRouter()
-const { mapPath } = useAppVersion()
+const { version, mapPath } = useAppVersion()
 
 const phenomenon = computed(() => {
   const p = PHENOMENA[route.params.phenomenon as string]
@@ -57,18 +58,18 @@ watch(
   { immediate: true }
 )
 
-// Normally done in the shared tab before the map (a new tab starts with a copy of
-// its sessionStorage); asked here when this tab was opened some other way
+// Normally done in the shared tab before the map (the pop-up starts with a copy of
+// its sessionStorage); asked here when this window was opened some other way
 const micCheckComplete = ref(sessionStorage.getItem(MIC_CHECK_SESSION_KEY) === '1')
 const handleMicCheckDone = () => {
   sessionStorage.setItem(MIC_CHECK_SESSION_KEY, '1')
   micCheckComplete.value = true
 }
 
-// Finish Exploring or Restart in the shared tab: this tab forgets the run (the
+// Finish Exploring or Restart in the shared tab: this window forgets the run (the
 // 30-minute clock included) and closes; it was opened by script, so it may
 const ended = ref(false)
-const stopListening = listenToTeacherTabs(message => {
+const stopListening = listenToTeacherTabs(version.value, message => {
   if (message.type !== 'ended' && message.type !== 'reset') return
   forgetTab()
   ended.value = true
@@ -82,16 +83,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* The chat panel alone, centred; taller and wider than beside a picture */
+/* The chat panel alone, filling the window with a small margin (the window opens
+   at the question-asking chat panel's size, 528×699, utils/teacherTabs.ts) */
 .chat-panel {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  margin: auto;
-  width: min(calc(100% - 96px), 760px);
-  height: calc(100% - 64px);
+  inset: 16px;
 }
 
 .ended {

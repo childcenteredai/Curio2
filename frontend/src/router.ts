@@ -7,6 +7,7 @@ import PhenomenonView from './views/PhenomenonView.vue'
 import ExplanationView from './views/ExplanationView.vue'
 import TeacherRoomView from './views/TeacherRoomView.vue'
 import TeacherChatView from './views/TeacherChatView.vue'
+import TeacherExplanationView from './views/TeacherExplanationView.vue'
 import { activityEndedAt, fetchFinishedAreas } from './utils/session'
 import { mapPathFor, type AppVersion } from './utils/appVersion'
 import type { Area } from './constants/phenomena'
@@ -36,7 +37,8 @@ const router = createRouter({
     {
       path: '/area/:area/:phenomenon',
       name: 'Phenomenon',
-      component: PhenomenonView
+      component: PhenomenonView,
+      meta: { help: true }
     },
     // Direct instruction with AI version: same map and room selection, then Nova
     // explains the phenomenon instead of the question-asking chat
@@ -62,22 +64,23 @@ const router = createRouter({
       path: '/direct/area/:area/:phenomenon',
       name: 'DirectExplanation',
       component: ExplanationView,
-      meta: { version: 'direct' }
+      meta: { version: 'direct', help: true }
     },
     // Teacher version: the question-asking chat, but Nova's replies aren't spoken
-    // and the teacher can edit the transcribed voice input before sending it. The
-    // rooms open from buttons on the map: the picture fills the tab shared on
-    // screen, the chat opens in a second tab (utils/teacherTabs.ts)
+    // and the teacher can edit the transcribed voice input before sending it. Same
+    // map and room selection as the other versions; a room's picture fills the tab
+    // shared on screen, its chat opens in a pop-up window (utils/teacherTabs.ts)
     {
       path: '/teacher',
       name: 'TeacherMap',
       component: MapView,
       meta: { version: 'teacher' }
     },
-    // No room-selection screen in this version
     {
       path: '/teacher/area/:area',
-      redirect: '/teacher'
+      name: 'TeacherArea',
+      component: AreaView,
+      meta: { version: 'teacher' }
     },
     {
       path: '/teacher/done',
@@ -89,13 +92,46 @@ const router = createRouter({
       path: '/teacher/area/:area/:phenomenon',
       name: 'TeacherRoom',
       component: TeacherRoomView,
-      meta: { version: 'teacher' }
+      meta: { version: 'teacher', help: true }
     },
     {
       path: '/teacher/chat/:area/:phenomenon',
       name: 'TeacherChat',
       component: TeacherChatView,
       meta: { version: 'teacher' }
+    },
+    // Teacher direct-instruction version: laid out like /teacher (same map, room
+    // selection and shared picture tab, no Nova, no voice), but the pop-up window shows
+    // the explanation bullet by bullet for the teacher to read aloud, with no chat
+    {
+      path: '/teacher-di',
+      name: 'TeacherDiMap',
+      component: MapView,
+      meta: { version: 'teacher-di' }
+    },
+    {
+      path: '/teacher-di/area/:area',
+      name: 'TeacherDiArea',
+      component: AreaView,
+      meta: { version: 'teacher-di' }
+    },
+    {
+      path: '/teacher-di/done',
+      name: 'TeacherDiDone',
+      component: MapView,
+      meta: { version: 'teacher-di', ended: true }
+    },
+    {
+      path: '/teacher-di/area/:area/:phenomenon',
+      name: 'TeacherDiRoom',
+      component: TeacherRoomView,
+      meta: { version: 'teacher-di', help: true }
+    },
+    {
+      path: '/teacher-di/explain/:area/:phenomenon',
+      name: 'TeacherDiExplanation',
+      component: TeacherExplanationView,
+      meta: { version: 'teacher-di' }
     },
     // Previous three-picture flow, kept for now
     {

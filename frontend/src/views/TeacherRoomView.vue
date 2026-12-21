@@ -1,6 +1,6 @@
 <template>
-  <!-- Teacher version, the tab shared on screen: the room's picture fills the window
-       (its chat is in the other tab, utils/teacherTabs.ts) -->
+  <!-- Teacher versions, the tab shared on screen: the room's picture fills the window
+       (its chat or explanation is in a pop-up window, utils/teacherTabs.ts) -->
   <FigmaStage v-if="phenomenon">
     <SceneLayers :layout="phenomenon.intro" :alt="phenomenon.label" :glide="false" />
 
@@ -10,11 +10,11 @@
         <img class="hover" src="/imgs/ui/back-to-map-button-hover.png" alt="" />
       </button>
 
-      <!-- Only when this page load didn't open the chat: the browser blocked the
-           tab, or the picture was opened by its address or reloaded -->
-      <button v-if="chatOpenedFor !== phenomenon.id" class="open-chat" @click="openChat">
-        <i class="fa-solid fa-comments" aria-hidden="true" />
-        Open the chat
+      <!-- Only when this page load didn't open the pop-up window: the browser
+           blocked it, or the picture was opened by its address or reloaded -->
+      <button v-if="teacherWindowOpenedFor !== phenomenon.id" class="open-chat" @click="openPopup">
+        <i :class="explains ? 'fa-solid fa-book-open' : 'fa-solid fa-comments'" aria-hidden="true" />
+        {{ explains ? 'Open the explanation' : 'Open the chat' }}
       </button>
 
       <button
@@ -38,11 +38,18 @@ import SceneLayers from '../components/SceneLayers.vue'
 import { AREAS, PHENOMENA } from '../constants/phenomena'
 import { useAppVersion } from '../utils/appVersion'
 import { endActivity, finishArea } from '../utils/session'
-import { chatOpenedFor, listenToTeacherTabs, openChatTab, tellTeacherTabs } from '../utils/teacherTabs'
+import {
+  teacherWindowOpenedFor,
+  listenToTeacherTabs,
+  openTeacherWindow,
+  tellTeacherTabs
+} from '../utils/teacherTabs'
 
 const route = useRoute()
 const router = useRouter()
-const { version, mapPath, donePath, chatPath } = useAppVersion()
+const { version, mapPath, areaPath, donePath, teacherWindowPath } = useAppVersion()
+/** teacher-di: the pop-up window is the explanation, not a chat */
+const explains = computed(() => version.value === 'teacher-di')
 
 const phenomenon = computed(() => {
   const p = PHENOMENA[route.params.phenomenon as string]
@@ -61,18 +68,19 @@ watch(
   { immediate: true }
 )
 
-const openChat = () => {
+const openPopup = () => {
   const p = phenomenon.value
-  if (p) openChatTab(chatPath(p.area, p.id), p.id)
+  if (p) openTeacherWindow(version.value, teacherWindowPath(p.area, p.id), p.id)
 }
 
-// "Another room" in the chat's 10-minute check-in brings this tab back to the map
-const stopListening = listenToTeacherTabs(message => {
-  if (message.type === 'show-map') router.push(mapPath.value)
+// "Another room" in the chat's 10-minute check-in, or next on the explanation's
+// last bullet, brings this tab back to the area's room selection
+const stopListening = listenToTeacherTabs(version.value, message => {
+  if (message.type === 'show-area') router.push(areaPath(message.area))
 })
 
 // Same as Finish Exploring on the room-selection screen: the area counts as
-// completed and the activity ends (goodbye map, then sign-out); the chat tab closes
+// completed and the activity ends (goodbye map, then sign-out); the pop-up closes
 const finishing = ref(false)
 const finish = async () => {
   if (finishing.value) return
@@ -80,7 +88,7 @@ const finish = async () => {
   if (!(await finishArea(area.value.id, version.value))) {
     console.error(`Could not record ${area.value.id} as finished`)
   }
-  tellTeacherTabs({ type: 'ended' })
+  tellTeacherTabs(version.value, { type: 'ended' })
   endActivity(donePath.value)
   router.replace(donePath.value)
 }
@@ -92,11 +100,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* Small CSS pill top-right, out of the picture's way */
+/* Small CSS pill top-right, left of "Need Help?" and on its middle line */
 .open-chat {
   position: absolute;
-  right: 28px;
-  top: 24px;
+  right: var(--curio-help-clearance);
+  top: calc(var(--curio-help-middle) - 32px);
   display: flex;
   align-items: center;
   gap: 12px;

@@ -67,11 +67,21 @@ import NarrativeBubble from '../components/NarrativeBubble.vue'
 import { AREAS, phenomenaInArea, type Area, type Phenomenon } from '../constants/phenomena'
 import { useAppVersion } from '../utils/appVersion'
 import { endActivity, fetchProgress, finishArea } from '../utils/session'
+import { openTeacherWindow } from '../utils/teacherTabs'
 import { rectStyle, introPlayed, markIntroPlayed } from '../utils/stage'
 
 const route = useRoute()
 const router = useRouter()
-const { version, mapPath, donePath, roomPath, narrates, introKey: versionedKey } = useAppVersion()
+const {
+  version,
+  mapPath,
+  donePath,
+  roomPath,
+  teacherWindowPath,
+  narrates,
+  teacherRun,
+  introKey: versionedKey
+} = useAppVersion()
 
 const area = computed(() => route.params.area as Area)
 const config = computed(() => AREAS[area.value])
@@ -135,7 +145,11 @@ const finishIntro = () => {
   narrating.value = false
 }
 
+// Teacher versions: the room's picture opens in this tab (the one shared on screen)
+// and its chat or explanation in a pop-up window (utils/teacherTabs.ts), straight
+// from the click so the browser allows the window
 const enterRoom = (id: string) => {
+  if (teacherRun.value) openTeacherWindow(version.value, teacherWindowPath(area.value, id), id)
   router.push(roomPath(area.value, id))
 }
 

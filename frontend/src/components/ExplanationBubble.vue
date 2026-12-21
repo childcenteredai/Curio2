@@ -1,5 +1,5 @@
 <template>
-  <div class="explanation">
+  <div class="explanation" :class="{ centered }">
     <div class="row">
       <!-- Arrows show only once Nova has finished the bullet (back: not on the
            first one). Hidden, not removed, so the bubble doesn't shift. -->
@@ -29,7 +29,7 @@
             </p>
           </div>
         </div>
-        <img class="nova" src="/imgs/nova/nova-peeking-hd.png" alt="Nova" />
+        <img v-if="nova" class="nova" src="/imgs/nova/nova-peeking-hd.png" alt="Nova" />
       </div>
 
       <button
@@ -67,7 +67,11 @@ const props = withDefaults(defineProps<{
   ready: boolean
   /** Text size for this room (Figma px); smaller for rooms with long bullets */
   fontSize?: number
-}>(), { fontSize: 30 })
+  /** Nova peeking over the bubble (not in the teacher-di version) */
+  nova?: boolean
+  /** Row in the middle of the window instead of along its bottom edge */
+  centered?: boolean
+}>(), { fontSize: 30, nova: true, centered: false })
 
 const showBack = computed(() => props.ready && props.canGoBack)
 
@@ -115,6 +119,15 @@ const emit = defineEmits<{ (e: 'back'): void; (e: 'next'): void }>()
   width: 1253px;
   display: flex;
   align-items: center;
+}
+
+/* Teacher-di explanation window: the bubble row is the page, so it sits in the
+   middle (both ways; the Figma offset above is for Nova's frame) */
+.centered .row {
+  top: 50%;
+  bottom: auto;
+  margin-left: -626.5px;
+  transform: translateY(-50%);
 }
 
 .bubble-wrap {

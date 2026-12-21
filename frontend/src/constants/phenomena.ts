@@ -69,12 +69,6 @@ export interface Phenomenon {
   magnifier: [number, number]
   /** Clickable region of the room on the area screen */
   hitbox: Rect
-  /**
-   * Teacher version: this room's button on the map, opening the room straight
-   * from there. `at` is the top-left corner on the 1463×889 map frame; the art is
-   * 172×48, the size it has on Figma's 1463-wide frame.
-   */
-  mapButton: { src: string; at: [number, number] }
   intro: SceneLayout
   chat: SceneLayout
   /**
@@ -116,7 +110,6 @@ const zoomInto = (src: string, [fx, fy]: [number, number], zoom = GARDEN_ENTER_Z
 
 const HOUSE = '/imgs/house'
 const GARDEN = '/imgs/garden'
-const UI = '/imgs/ui'
 
 export const PHENOMENA: Record<string, Phenomenon> = {
   balloon: {
@@ -127,7 +120,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Here we are in the living room! What do you find strange here?',
     magnifier: [754, 426],
     hitbox: [225, 488, 1065, 262],
-    mapButton: { src: `${UI}/LivingRoom.png`, at: [292, 465] },
     intro: {
       background: { src: `${HOUSE}/living-room-background.png`, rect: [-304, -91, 2071, 1166] },
       wash: [0, 0, 1463, 849],
@@ -159,7 +151,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Hey there! What do you find odd in this bathroom?',
     magnifier: [1020, 99],
     hitbox: [848, 188, 442, 285],
-    mapButton: { src: `${UI}/bathroom.png`, at: [463, 257] },
     intro: {
       background: { src: `${HOUSE}/bathroom-background.png`, rect: [0, -126, 1558, 1039] },
       wash: [0, -48, 1466, 884],
@@ -194,7 +185,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: 'Welcome to the kitchen! What do you find odd here?',
     magnifier: [574, 87],
     hitbox: [225, 188, 600, 285],
-    mapButton: { src: `${UI}/Kitchen.png`, at: [127, 257] },
     intro: {
       background: { src: `${HOUSE}/kitchen-background.png`, rect: [0, -48, 1536, 1024] },
       wash: [0, -48, 1466, 884],
@@ -233,7 +223,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: "Let's look at these little puppies! Is there anything surprising about them?",
     magnifier: [339, 90],
     hitbox: [0, 120, 340, 260],
-    mapButton: { src: `${UI}/DogHouse.png`, at: [801, 336] },
     intro: { background: { src: `${GARDEN}/dog-house-puppies.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/dog-house-chat.png`, rect: [0, 0, 1463, 823] } },
     // Focus: the puppies in the dog house
@@ -254,7 +243,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: "Let's look at these two ears of corn! What stands out to you about them?",
     magnifier: [1315, 364],
     hitbox: [1110, 450, 353, 373],
-    mapButton: { src: `${UI}/CornField.png`, at: [1162, 700] },
     intro: { background: { src: `${GARDEN}/corn-field-two-corns.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/corn-field-chat.png`, rect: [0, 0, 1463, 823] } },
     // Focus: between the two cobs
@@ -274,7 +262,6 @@ export const PHENOMENA: Record<string, Phenomenon> = {
     opening: "Let's look at this chicken family! What do you find interesting about these chickens?",
     magnifier: [862, 152],
     hitbox: [600, 165, 750, 375],
-    mapButton: { src: `${UI}/ChickenCoop.png`, at: [1258, 284] },
     intro: { background: { src: `${GARDEN}/chicken-coop-family.png`, rect: [0, 0, 1463, 823] } },
     chat: { background: { src: `${GARDEN}/chicken-coop-chat.png`, rect: [0, 0, 1463, 823] } },
     // Focus: the hen and chicks in the coop

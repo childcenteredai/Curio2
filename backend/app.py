@@ -37,6 +37,7 @@ from phenomena import (
     AREAS,
     CHAT_VERSIONS,
     DEFAULT_VERSION,
+    EXPLANATION_VERSIONS,
     PHENOMENA,
     VERSIONS,
     initial_hypothesis_line,
@@ -2857,9 +2858,9 @@ def get_progress():
 
     Question-asking version (default) and teacher version (?version=teacher): a
     phenomenon counts as explored once at least one message has been sent in it
-    in that version. Direct-instruction version
-    (?version=direct): once the child has reached the last bullet of Nova's
-    explanation. An area is completed
+    in that version. Direct-instruction versions
+    (?version=direct, ?version=teacher-di): once the last bullet of the
+    explanation has been reached in that version. An area is completed
     (dimmed on the map) once the child has clicked "Finish Exploring" for it in
     that version. Only what happened after the latest "Restart" counts.
     """
@@ -2875,9 +2876,10 @@ def get_progress():
                 {"error": "session_id is required or user must be authenticated"}
             ), 400
 
-        if version == "direct":
+        if version in EXPLANATION_VERSIONS:
             explored_query = db.query(ExplanationEvent.phenomenon).filter(
-                ExplanationEvent.action == "complete"
+                ExplanationEvent.action == "complete",
+                ExplanationEvent.version == version,
             )
             explored_query = _progress_owner_filter(
                 explored_query, ExplanationEvent, user_info, session_id
@@ -2901,7 +2903,7 @@ def get_progress():
         if cutoff:
             explored_time = (
                 ExplanationEvent.created_at
-                if version == "direct"
+                if version in EXPLANATION_VERSIONS
                 else Message.created_at
             )
             explored_query = explored_query.filter(explored_time > cutoff)
@@ -3055,7 +3057,7 @@ def sign_out():
 with open("knowledge/explanations.json", "r", encoding="utf-8") as f:
     EXPLANATIONS = json.load(f)
 
-EXPLANATION_ACTIONS = ("listen", "next", "back", "complete", "exit")
+EXPLANATION_ACTIONS = ("listen", "next", "back", "replay", "complete", "exit")
 
 
 @app.route("/api/explanations/<phenomenon>", methods=["GET"])
@@ -3080,9 +3082,14 @@ def log_explanation_event(phenomenon):
         session_id = data.get("session_id")
         action = data.get("action")
         step = data.get("step")
+        version = data.get("version") or "direct"
 
         if not session_id:
             return jsonify({"error": "session_id is required"}), 400
+        if version not in EXPLANATION_VERSIONS:
+            return jsonify(
+                {"error": f"version must be one of {list(EXPLANATION_VERSIONS)}"}
+            ), 400
         if action not in EXPLANATION_ACTIONS:
             return jsonify(
                 {"error": f"action must be one of {list(EXPLANATION_ACTIONS)}"}
@@ -3098,6 +3105,7 @@ def log_explanation_event(phenomenon):
             user_id=user_info.get("userId") if user_info else None,
             area=PHENOMENA[phenomenon]["area"],
             phenomenon=phenomenon,
+            version=version,
             action=action,
             step=step,
             concept=bullets[step]["concept"] if step is not None else None,

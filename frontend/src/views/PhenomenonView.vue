@@ -145,16 +145,17 @@ onUnmounted(() => {
   object-fit: contain;
 }
 
-/* Pinned to the right edge and vertically centred; grows a little on taller
-   screens so the conversation has room, but never past the Figma proportions */
+/* Pinned to the right edge, below the "Need Help?" button (top-right, down to 100)
+   and centred in the height left; grows a little on taller screens so the
+   conversation has room, but never past the Figma proportions */
 .chat-panel {
   position: absolute;
   right: 53px;
-  top: 0;
-  bottom: 0;
+  top: 116px;
+  bottom: 28px;
   margin: auto 0;
   width: 528px;
-  height: min(calc(100% - 124px), 820px);
+  height: min(calc(100% - 144px), 820px);
 }
 
 .slide-enter-active {

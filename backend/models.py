@@ -96,9 +96,11 @@ class AreaCompletion(Base):
 
 
 class ExplanationEvent(Base):
-    """One step through Nova's explanation in the direct-instruction version.
+    """One step through the explanation in a direct-instruction version: "direct"
+    (Nova narrates it to the child) or "teacher-di" (shown to the teacher as text).
 
     action is "listen" (opened the explanation), "next" / "back" (arrow clicks),
+    "replay" (Listen Again on the bullet shown),
     "complete" (reached the last bullet; the room then shows "Done!") or "exit"
     (left for the room-selection screen). step is the bullet shown after the action.
     """
@@ -110,6 +112,7 @@ class ExplanationEvent(Base):
     user_id = Column(String)  # From JWT payload.sub, when logged in
     area = Column(String, nullable=False)
     phenomenon = Column(String, nullable=False)
+    version = Column(String, nullable=False, default="direct", server_default="direct")
     action = Column(String, nullable=False)
     step = Column(Integer)
     concept = Column(String)  # Knowledge component of the bullet at `step`

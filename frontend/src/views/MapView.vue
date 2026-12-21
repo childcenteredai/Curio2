@@ -1,6 +1,6 @@
 <template>
   <FigmaStage :width="1463" :height="889" :crop-top="0.25">
-    <template #default="{ visible }">
+    <template #default>
       <!-- All map states stacked; only the active one is visible, so hover swaps instantly -->
       <img
         v-for="(src, key) in MAP.images"
@@ -11,20 +11,7 @@
         alt=""
       />
 
-      <!-- Teacher version: a button per room opens it straight from the map -->
-      <template v-if="interactive && roomsOnMap">
-        <button
-          v-for="p in openRooms"
-          :key="p.id"
-          class="room-button"
-          :style="roomButtonStyle(p, visible)"
-          :aria-label="`Explore the ${p.label.toLowerCase()}`"
-          @click="enterRoom(p)"
-        >
-          <img :src="p.mapButton.src" alt="" />
-        </button>
-      </template>
-      <template v-else-if="interactive">
+      <template v-if="interactive">
         <button
           v-for="area in openAreas"
           :key="area"
@@ -95,9 +82,9 @@ import { useRoute, useRouter } from 'vue-router'
 import FigmaStage from '../components/FigmaStage.vue'
 import NarrativeBubble from '../components/NarrativeBubble.vue'
 import MicCheckModal from '../components/MicCheckModal.vue'
-import { MAP, phenomenaInArea, type Area, type Phenomenon } from '../constants/phenomena'
+import { MAP, type Area } from '../constants/phenomena'
 import { useAppVersion } from '../utils/appVersion'
-import { openChatTab, tellTeacherTabs } from '../utils/teacherTabs'
+import { tellTeacherTabs } from '../utils/teacherTabs'
 import {
   fetchProgress,
   restartProgress,
@@ -113,15 +100,8 @@ const GOODBYE_PAUSE_MS = 3000
 
 const route = useRoute()
 const router = useRouter()
-const {
-  version,
-  areaPath,
-  roomPath,
-  chatPath,
-  narrates,
-  roomsOnMap,
-  introKey: versionedKey
-} = useAppVersion()
+const { version, areaPath, narrates, teacherRun, usesMic, introKey: versionedKey } =
+  useAppVersion()
 // Goodbye screen after Finish Exploring: Nova's last words stay up, nothing is clickable
 const ended = route.meta.ended === true
 
@@ -129,9 +109,10 @@ const progress = ref<Progress | null>(null)
 const hovered = ref<Area | null>(null)
 const narrating = ref(false)
 const interactive = ref(false)
-// Both chat versions (qa, teacher) use voice input
+// Both chat versions (qa, teacher) use voice input; the teacher-di version has no
+// voice at all, so its map is clickable straight away
 const needsMicCheck = ref(
-  !ended && version.value !== 'direct' && sessionStorage.getItem(MIC_CHECK_SESSION_KEY) !== '1'
+  !ended && usesMic.value && sessionStorage.getItem(MIC_CHECK_SESSION_KEY) !== '1'
 )
 const needsStart = ref(
   !ended && version.value === 'direct' && sessionStorage.getItem(DIRECT_STARTED_SESSION_KEY) !== '1'
@@ -143,25 +124,6 @@ const completed = computed(() =>
 const openAreas = computed(() =>
   (['house', 'garden'] as Area[]).filter(a => !completed.value.includes(a))
 )
-// Teacher version: the room buttons of the areas not finished yet
-const openRooms = computed(() => openAreas.value.flatMap(phenomenaInArea))
-
-const ROOM_BUTTON = { w: 172, h: 48 }
-const EDGE = 12
-type Bounds = { left: number; top: number; right: number; bottom: number }
-
-// Pulled back inside the window when the cover crop would cut a button off
-const roomButtonStyle = (p: Phenomenon, visible: Bounds) => {
-  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
-  const [x, y] = p.mapButton.at
-  return rectStyle([
-    clamp(x, visible.left + EDGE, visible.right - ROOM_BUTTON.w - EDGE),
-    clamp(y, visible.top + EDGE, visible.bottom - ROOM_BUTTON.h - EDGE),
-    ROOM_BUTTON.w,
-    ROOM_BUTTON.h
-  ])
-}
-
 // One area finished: Nova points the child at the other one
 const lines = computed(() => {
   if (ended || !openAreas.value.length) return MAP.allDone
@@ -239,13 +201,6 @@ const enterArea = (area: Area) => {
   router.push(areaPath(area))
 }
 
-// Teacher version: the room's picture replaces the map in this (shared) tab and
-// its chat opens in the chat tab, still inside the click so the browser allows it
-const enterRoom = (p: Phenomenon) => {
-  openChatTab(chatPath(p.area, p.id), p.id)
-  router.push(roomPath(p.area, p.id))
-}
-
 // Restart: not on the goodbye screen, and not behind the mic check / start button
 const canRestart = computed(
   () => !ended && progress.value !== null && !needsMicCheck.value && !needsStart.value
@@ -268,8 +223,8 @@ watch(confirmingRestart, async open => {
 const restart = async () => {
   restarting.value = true
   if (await restartProgress(version.value)) {
-    // Teacher version: the chat tab forgets this run too and closes
-    if (roomsOnMap.value) tellTeacherTabs({ type: 'reset' })
+    // Teacher versions: the pop-up window forgets this run too and closes
+    if (teacherRun.value) tellTeacherTabs(version.value, { type: 'reset' })
     window.location.reload()
     return
   }
@@ -309,39 +264,6 @@ onMounted(async () => {
 
 .area-hitbox:focus-visible {
   outline: 6px solid var(--curio-yellow);
-}
-
-/* Teacher version's room buttons: the exported art (ui/Kitchen.png etc., 172×48)
-   with no hover art, so hover lifts and brightens it, like Restart */
-.room-button {
-  position: absolute;
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-
-.room-button img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.room-button:hover {
-  filter: brightness(1.15) drop-shadow(0 4px 8px rgba(10, 30, 50, 0.35));
-  transform: translateY(-2px) scale(1.04);
-}
-
-.room-button:active {
-  transform: scale(0.97);
-}
-
-.room-button:focus-visible {
-  outline: 4px solid var(--curio-yellow);
-  outline-offset: 3px;
 }
 
 .wash {

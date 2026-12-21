@@ -35,6 +35,18 @@
           <img :src="area.backButton" alt="" />
         </button>
       </Transition>
+      <!-- Replays the bullet on screen: Nova speaks it again and the text types out again -->
+      <Transition name="pop">
+        <button
+          v-if="phase === 'explain'"
+          class="listen-again"
+          aria-label="Listen again"
+          :disabled="!bubbleShown"
+          @click="listenAgain"
+        >
+          <img src="/imgs/ui/listen_again.png" alt="" />
+        </button>
+      </Transition>
       <Transition name="rise">
         <ExplanationBubble
           v-if="bubbleShown"
@@ -57,7 +69,9 @@
  * Room screen of the direct-instruction version (/direct/area/:area/:phenomenon).
  * The illustration is shown large first; "Listen to Nova" moves it up and Nova
  * narrates the explanation bullet by bullet, with the child stepping back and
- * forth using the arrows.
+ * forth using the arrows. A bullet is spoken and typed out only the first time it
+ * comes up; stepping back (or forward again) to one already heard shows its text
+ * at once, and "Listen again" (top-right) replays the one on screen.
  */
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -81,7 +95,7 @@ import { ENTER_EASE, ENTER_ZOOM_MS, GLIDE_MS, afterPaint, imageReady } from '../
 
 const route = useRoute()
 const router = useRouter()
-const { mapPath, areaPath } = useAppVersion()
+const { version, mapPath, areaPath } = useAppVersion()
 
 const phenomenon = computed(() => {
   const p = PHENOMENA[route.params.phenomenon as string]
@@ -139,8 +153,10 @@ const currentText = computed(() => bullets.value[step.value]?.text ?? '')
 /** What Nova says and the typewriter counts: the bullets without markers */
 let spokenTexts: string[] = []
 const bubbleShown = ref(false)
-/** Nova has finished speaking the current bullet */
+/** Nova has finished speaking the current bullet (or it was shown at once) */
 const spoken = ref(false)
+/** Bullets Nova has already spoken in this visit to the room */
+const heard = new Set<number>()
 const { typed, type, finish, clear } = useTypewriter()
 
 // Voice for every bullet is requested as soon as the room opens, while the child
@@ -156,7 +172,7 @@ const wait = (ms: number) => new Promise<void>(resolve => { timer = setTimeout(r
 
 const log = (action: ExplanationAction, at = step.value) => {
   if (!phenomenon.value) return Promise.resolve()
-  return logExplanationEvent(phenomenon.value.id, action, at)
+  return logExplanationEvent(phenomenon.value.id, action, at, version.value)
 }
 
 const stopSpeaking = () => {
@@ -193,13 +209,29 @@ const speak = async (index: number) => {
   if (token === speakToken) spoken.value = true
 }
 
-/** Show a bullet; reaching the last one counts the room as explored (progress) */
-const show = (index: number) => {
+/** The whole bullet at once, no voice: for one Nova has already spoken */
+const display = (index: number) => {
+  stopSpeaking()
+  finish(spokenTexts[index]?.length ?? 0)
+  spoken.value = true
+}
+
+/**
+ * Show a bullet: Nova speaks it the first time it comes up (or on "Listen again"),
+ * otherwise its text just appears. Reaching the last one counts the room as
+ * explored (progress).
+ */
+const show = (index: number, replay = false) => {
   step.value = index
   if (index === bullets.value.length - 1 && !completeLogged) {
     completeLogged = log('complete', index)
   }
-  speak(index)
+  if (replay || !heard.has(index)) {
+    heard.add(index)
+    speak(index)
+  } else {
+    display(index)
+  }
 }
 
 const listen = async () => {
@@ -236,6 +268,13 @@ const goBack = () => {
   show(step.value - 1)
 }
 
+// Any time in 4-2, also while Nova is still speaking (she starts the bullet over)
+const listenAgain = () => {
+  if (!bubbleShown.value || leaving) return
+  log('replay')
+  show(step.value, true)
+}
+
 const exit = async () => {
   if (leaving) return
   leaving = true
@@ -260,6 +299,7 @@ watch(
     bubbleShown.value = false
     bullets.value = []
     spokenTexts = []
+    heard.clear()
     completeLogged = null
     leaving = false
     if (!p) {
@@ -340,6 +380,53 @@ onUnmounted(() => {
 
 @keyframes beckon {
   50% { transform: scale(1.05); }
+}
+
+/* Listen Again, top-right, left of "Need Help?" and on its middle line: the
+   exported art ui/listen_again.png (670×218). The button box is the circle and
+   pill (86,38 → 581,208); the transparent margins and the burst above the circle
+   overhang it. No hover art, so hover lifts and brightens it, like Restart on the map. */
+.listen-again {
+  --art-scale: 0.5;
+  position: absolute;
+  right: var(--curio-help-clearance);
+  top: calc(var(--curio-help-middle) - 170px * var(--art-scale) / 2);
+  width: calc(495px * var(--art-scale));
+  height: calc(170px * var(--art-scale));
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.listen-again img {
+  position: absolute;
+  left: calc(-86px * var(--art-scale));
+  top: calc(-38px * var(--art-scale));
+  width: calc(670px * var(--art-scale));
+  height: calc(218px * var(--art-scale));
+  max-width: none;
+  pointer-events: none;
+}
+
+.listen-again:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-2px) scale(1.03);
+}
+
+.listen-again:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.listen-again:disabled {
+  cursor: default;
+}
+
+.listen-again:focus-visible {
+  outline: 6px solid var(--curio-yellow);
+  outline-offset: 3px;
+  border-radius: 999px;
 }
 
 /* "Room Selection Button" / "outdoor button" instances */

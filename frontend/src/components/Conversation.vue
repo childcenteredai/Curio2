@@ -289,10 +289,12 @@ const startRoomChoiceTimer = () => {
 const handleExploreAnotherRoom = () => {
   showRoomChoicePopup.value = false
   startRoomChoiceTimer() // reset when child re-enters a (new) room
-  // Teacher version: this chat is in a tab of its own; the rooms are picked on
-  // the map in the shared tab, which goes back to it
+  // Teacher version: this chat is in a pop-up window; the rooms are picked in the
+  // shared tab, which goes back to the area's room selection
   if (teacherMode.value) {
-    tellTeacherTabs({ type: 'show-map' })
+    if (phenomenon.value) {
+      tellTeacherTabs(version.value, { type: 'show-area', area: phenomenon.value.area })
+    }
     return
   }
   router.push(phenomenon.value ? areaPath(phenomenon.value.area) : mapPath.value)

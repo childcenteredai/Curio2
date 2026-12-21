@@ -51,12 +51,16 @@ PHENOMENA = {
 AREAS = ("house", "garden")
 
 # App versions served side by side: "qa" (question-asking with AI, at /),
-# "direct" (direct instruction with AI, at /direct) and "teacher" (the QA chat
+# "direct" (direct instruction with AI, at /direct), "teacher" (the QA chat
 # run by a teacher, at /teacher: Nova's replies are text only and the teacher
-# can correct the transcribed voice input before sending it)
-VERSIONS = ("qa", "direct", "teacher")
+# can correct the transcribed voice input before sending it) and "teacher-di"
+# (direct instruction run by a teacher, at /teacher-di: the explanation is shown
+# to the teacher as text, bullet by bullet, with no voice and no chat)
+VERSIONS = ("qa", "direct", "teacher", "teacher-di")
 # Versions that use the question-asking chat (conversations table)
 CHAT_VERSIONS = ("qa", "teacher")
+# Versions that step through the explanations (explanation_events table)
+EXPLANATION_VERSIONS = ("direct", "teacher-di")
 DEFAULT_VERSION = "qa"
 
 

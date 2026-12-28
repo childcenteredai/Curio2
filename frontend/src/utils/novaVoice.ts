@@ -23,9 +23,8 @@ export const fetchClip = async (text: string): Promise<string | null> => {
 }
 
 /**
- * Nova's speaking rate. coral on gpt-4o-mini-tts ignores pacing instructions (tested:
- * asking for a quicker pace changed nothing), so the clips are sped up on playback.
- * Pitch is preserved, so she sounds like a quicker speaker, not a sped-up tape.
+ * Nova's speaking rate. The clips are made at the voice's normal pace and sped up on
+ * playback. Pitch is preserved, so she sounds like a quicker speaker, not a sped-up tape.
  */
 export const NOVA_SPEECH_RATE = 1.15
 

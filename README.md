@@ -82,6 +82,8 @@ Create a `.env` file in the `backend/` directory:
 ```bash
 # backend/.env
 OPENAI_API_KEY=your_openai_api_key_here
+AZURE_SPEECH_KEY=your_azure_speech_key_here
+AZURE_SPEECH_REGION=eastus
 VUE_APP_URL=http://localhost:5173
 ```
 Then, create a `.env` file in the `frontend/` directory:
@@ -213,11 +215,13 @@ POSTGRES_PASSWORD=curio_password
 POSTGRES_DB=curio_db
 ```
 
-**Required:** Create a `backend/.env` file with your OpenAI API key:
+**Required:** Create a `backend/.env` file with your OpenAI and Azure Speech keys:
 
 ```bash
 # backend/.env
 OPENAI_API_KEY=your_openai_api_key_here
+AZURE_SPEECH_KEY=your_azure_speech_key_here
+AZURE_SPEECH_REGION=eastus
 ```
 
 **Optional:** If you want to customize the frontend build, you can also set these in the root `.env`:

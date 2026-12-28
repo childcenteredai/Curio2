@@ -46,6 +46,7 @@ from phenomena import (
 )
 from prompts.eval import scaffolding, scienceqa
 from prompts.scienceqa import get_scienceqa_prompt
+from speech import synthesize
 
 load_dotenv()
 app = Flask(__name__)
@@ -119,23 +120,6 @@ client = OpenAI(api_key=openai_api_key)
 # OpenAI Model Configuration
 OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6-sol")
 OPENAI_WHISPER_MODEL = os.getenv("OPENAI_WHISPER_MODEL", "whisper-1")
-# gpt-4o-mini-tts supports the `instructions` tone param and the "coral" voice
-# (the legacy tts-1 model does not support `instructions`).
-OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
-OPENAI_TTS_VOICE = os.getenv("OPENAI_TTS_VOICE", "coral")
-# Tone/vibe guidance for the TTS voice so Nova sounds warm, cheerful, and
-# encouraging to an 8-10 year old. Overridable via OPENAI_TTS_INSTRUCTIONS.
-OPENAI_TTS_INSTRUCTIONS = os.getenv(
-    "OPENAI_TTS_INSTRUCTIONS",
-    (
-        "Affect/personality: A cheerful eight year old.\n"
-        "Tone: Friendly, warm, upbeat and playful. You should sound like a kid, with a high pitch.\n"
-        "Pronunciation: Clear, articulate, and steady, so every word is easy to "
-        "understand, with a natural, conversational flow.\n"
-        "Pause: Brief, purposeful pauses after key ideas and before a question.\n"
-        "Emotion: Warm, supportive, and genuinely excited to discover things."
-    ),
-)
 OPENAI_MAX_TOKENS = int(os.getenv("OPENAI_MAX_TOKENS", "500"))
 # Reasoning effort for reasoning models (e.g. "low"); leave unset for non-reasoning models.
 OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip()
@@ -164,9 +148,6 @@ OPENAI_FALLBACK_ERRORS = (
     httpx.TransportError,
 )
 primary_client = client.with_options(timeout=OPENAI_TIMEOUT_SECONDS, max_retries=0)
-# Without a timeout a stalled TTS request leaves Nova's line hidden for minutes;
-# on failure the frontend shows the text without audio instead.
-tts_client = client.with_options(timeout=15, max_retries=1)
 
 # Model calls within one chat turn that don't depend on each other (moderation, the
 # scienceqa classifier, knowledge matching) run concurrently instead of back to back.
@@ -3446,7 +3427,7 @@ speech_cache_lock = threading.Lock()
 
 @app.route("/api/speech", methods=["POST"])
 def generate_speech():
-    """Generate speech audio using OpenAI TTS"""
+    """Generate Nova's speech"""
     try:
         # Calculate latency from conversation start to audio generation
         session_id = request.remote_addr
@@ -3501,28 +3482,18 @@ def generate_speech():
                     },
                 )
 
-        # Generate speech using OpenAI TTS.
-        # `instructions` (tone/vibe) is supported by gpt-4o-mini-tts. It is passed
-        # via extra_body so it works across openai SDK versions (older SDKs don't
-        # expose it as a typed kwarg, but the REST API accepts it in the body).
-        response = tts_client.audio.speech.create(
-            model=OPENAI_TTS_MODEL,
-            voice=OPENAI_TTS_VOICE,
-            input=cleaned_text,
-            response_format="mp3",
-            extra_body={"instructions": OPENAI_TTS_INSTRUCTIONS},
-        )
+        audio = synthesize(cleaned_text)
 
         if use_cache:
             with speech_cache_lock:
-                speech_cache[cleaned_text] = response.content
+                speech_cache[cleaned_text] = audio
                 speech_cache.move_to_end(cleaned_text)
                 while len(speech_cache) > SPEECH_CACHE_MAX:
                     speech_cache.popitem(last=False)
 
         # Return the audio data
         return (
-            response.content,
+            audio,
             200,
             {
                 "Content-Type": "audio/mpeg",
@@ -3531,7 +3502,8 @@ def generate_speech():
         )
 
     except Exception as e:
-        print(f"Speech generation error: {e}")
+        # An exception's message can contain request headers, such as the API key.
+        print(f"Speech generation error: {type(e).__name__}")
         return jsonify({"error": "Speech generation failed"}), 500
 
 

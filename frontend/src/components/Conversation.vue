@@ -120,6 +120,9 @@
           />
         </button>
       </div>
+      <p class="mic-hint" role="status">
+        {{ transcribeFailed && !isRecording ? "I didn't hear you. Try again!" : '' }}
+      </p>
     </div>
 
     <!-- 10-min room choice popup -->
@@ -614,6 +617,7 @@ const handleVoiceClick = async () => {
 }
 
 const startRecording = async () => {
+  transcribeFailed.value = false
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: buildAudioConstraints()
@@ -914,7 +918,12 @@ const processAudio = async (audioBlob: Blob, mimeType: string) => {
   isLoading.value = true
   try {
     // Question-asking version: what the child said is sent straight away
-    const userMessage = await transcribeWithBackend(audioBlob)
+    const userMessage = (await transcribeWithBackend(audioBlob)).trim()
+    // Silence is not an answer: sending it would move the conversation on.
+    if (!userMessage) {
+      transcribeFailed.value = true
+      return
+    }
     await sendUserMessage(userMessage, { blob: audioBlob, mimeType }, null)
   } catch (error) {
     console.error('Error processing audio:', error)
@@ -2186,6 +2195,16 @@ defineExpose({
   left: 50%;
   top: calc(-0.5 * var(--voice-btn-size));
   transform: translateX(-50%);
+}
+
+.mic-hint {
+  margin: 0;
+  font-family: var(--curio-font-mono);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #a4311f;
+  text-align: center;
 }
 
 .voice-input-button {

@@ -119,7 +119,7 @@ client = OpenAI(api_key=openai_api_key)
 
 # OpenAI Model Configuration
 OPENAI_CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6-sol")
-OPENAI_WHISPER_MODEL = os.getenv("OPENAI_WHISPER_MODEL", "whisper-1")
+OPENAI_TRANSCRIBE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "gpt-transcribe")
 OPENAI_MAX_TOKENS = int(os.getenv("OPENAI_MAX_TOKENS", "500"))
 # Reasoning effort for reasoning models (e.g. "low"); leave unset for non-reasoning models.
 OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip()
@@ -137,8 +137,12 @@ if OPENAI_SERVICE_TIER:
 # OPENAI_TIMEOUT_SECONDS (or fails transiently), resend the request once to
 # OPENAI_FALLBACK_MODEL so a slow call never stalls the child.
 OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "10"))
-OPENAI_FALLBACK_MODEL = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-4.1-2025-04-14").strip()
-OPENAI_FALLBACK_PARAMS = {"max_completion_tokens": OPENAI_MAX_TOKENS}
+OPENAI_FALLBACK_MODEL = os.getenv("OPENAI_FALLBACK_MODEL", "gpt-6.1-terra").strip()
+# The child has already waited for the primary model, so the fallback does not reason.
+OPENAI_FALLBACK_PARAMS = {
+    "max_completion_tokens": OPENAI_MAX_TOKENS,
+    "reasoning_effort": "none",
+}
 # APIConnectionError covers APITimeoutError; httpx errors can surface mid-stream.
 OPENAI_FALLBACK_ERRORS = (
     APIConnectionError,
@@ -1544,7 +1548,7 @@ def health():
 
 @app.route("/api/transcribe", methods=["POST"])
 def transcribe_audio():
-    """Transcribe audio using OpenAI Whisper API"""
+    """Transcribe the child's speech with OpenAI"""
     if "audio" not in request.files:
         return jsonify({"error": "No audio file provided"}), 400
 
@@ -1560,13 +1564,12 @@ def transcribe_audio():
         # Get filename or use default
         filename = audio_file_storage.filename or "audio.webm"
 
-        # Call OpenAI Whisper API from backend
         # OpenAI API expects (filename, file-like object) tuple
         transcript = client.audio.transcriptions.create(
-            model=OPENAI_WHISPER_MODEL,
+            model=OPENAI_TRANSCRIBE_MODEL,
             file=(filename, audio_file),
             response_format="json",
-            language="en",
+            languages=["en"],
         )
 
         return jsonify({"text": transcript.text}), 200
